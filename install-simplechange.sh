@@ -81,18 +81,18 @@ if [ "$install_deps" -eq 1 ] && [ -z "${DESTDIR-}" ]; then
         case $(uname -s) in
             Darwin)
                 command -v brew >/dev/null 2>&1 || { echo 'Install Homebrew first, or supply engines and use --no-deps.' >&2; exit 1; }
-                brew install python pandoc poppler djvulibre
-                brew install --cask calibre libreoffice ;;
-            FreeBSD) elevate pkg install -y python3 calibre libreoffice hs-pandoc poppler-utils djvulibre ;;
+                "$root/install-missing-packages.sh" macos python pandoc poppler djvulibre
+                "$root/install-missing-packages.sh" macos calibre libreoffice ;;
+            FreeBSD) "$root/install-missing-packages.sh" freebsd python3 calibre libreoffice hs-pandoc poppler-utils djvulibre ;;
             Linux)
                 if command -v apt-get >/dev/null 2>&1; then
-                    elevate apt-get install -y python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre-bin
+                    "$root/install-missing-packages.sh" debian python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre-bin
                 elif command -v xbps-install >/dev/null 2>&1; then
-                    elevate xbps-install -Sy python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre
+                    "$root/install-missing-packages.sh" void python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre
                 elif command -v dnf >/dev/null 2>&1; then
-                    elevate dnf install -y python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre
+                    "$root/install-missing-packages.sh" fedora python3 calibre libreoffice-writer libreoffice-calc pandoc poppler-utils djvulibre
                 elif command -v pacman >/dev/null 2>&1; then
-                    elevate pacman -S --needed python calibre libreoffice-fresh pandoc-cli poppler djvulibre
+                    "$root/install-missing-packages.sh" arch python calibre libreoffice-fresh pandoc-cli poppler djvulibre
                 else
                     echo 'Install Calibre, LibreOffice Writer/Calc, Pandoc, Poppler and DjVuLibre, then use --no-deps.' >&2
                     exit 1

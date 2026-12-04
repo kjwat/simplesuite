@@ -153,7 +153,7 @@ install_macos_packages() {
     echo " $missing_formulae"
     # Formula names above are a fixed, whitespace-delimited project list.
     # shellcheck disable=SC2086
-    "$brew_cmd" install $missing_formulae
+    SIMPLESUITE_NONINTERACTIVE="$noninteractive" "$script_dir/install-missing-packages.sh" macos $missing_formulae
 }
 
 prepare_macos_host

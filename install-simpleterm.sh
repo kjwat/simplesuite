@@ -388,41 +388,41 @@ if [ "$mode" != copy ]; then
             command -v "$brew_command" >/dev/null 2>&1 ||
                 fail 'Install Homebrew (https://brew.sh) and the Xcode Command Line Tools (xcode-select --install), or provision the libraries and use --no-deps.'
             [ "$(id -u)" != 0 ] || fail 'Run the installer as your regular user; Homebrew must not run as root.'
-            "$brew_command" install make pkgconf gtk+3 vte3 pcre2 fontconfig adwaita-icon-theme
+            "$root/install-missing-packages.sh" macos make pkgconf gtk+3 vte3 pcre2
             prepare_homebrew
         elif [ "$host_os" = FreeBSD ] && command -v pkg >/dev/null 2>&1; then
-            run_root pkg install -y gmake pkgconf gtk3 vte3 pcre2 fontconfig dejavu \
-                adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" freebsd gmake pkgconf gtk3 vte3 pcre2 \
+                 xdg-utils desktop-file-utils
         elif [ "$host_os" != Linux ]; then
             fail 'Install the FreeBSD pkg tool or provision the dependencies and use --no-deps.'
         elif command -v apt-get >/dev/null 2>&1; then
-            run_root apt-get update
-            run_root env DEBIAN_FRONTEND=noninteractive "$(command -v apt-get)" install -y --no-install-recommends build-essential pkg-config \
-                libgtk-3-dev libvte-2.91-dev libpcre2-dev fontconfig fonts-dejavu-core \
-                adwaita-icon-theme xdg-utils desktop-file-utils
+
+            "$root/install-missing-packages.sh" debian gcc make libc6-dev pkg-config \
+                libgtk-3-dev libvte-2.91-dev libpcre2-dev \
+                 xdg-utils desktop-file-utils
         elif command -v dnf >/dev/null 2>&1; then
-            run_root dnf install -y gcc make pkgconf-pkg-config gtk3-devel vte291-devel \
-                pcre2-devel fontconfig dejavu-sans-mono-fonts adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" fedora gcc make pkgconf-pkg-config gtk3-devel vte291-devel \
+                pcre2-devel xdg-utils desktop-file-utils
         elif command -v yum >/dev/null 2>&1; then
-            run_root yum install -y gcc make pkgconfig gtk3-devel vte291-devel \
-                pcre2-devel fontconfig dejavu-sans-mono-fonts adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" yum gcc make pkgconfig gtk3-devel vte291-devel \
+                pcre2-devel xdg-utils desktop-file-utils
         elif command -v zypper >/dev/null 2>&1; then
-            run_root zypper --non-interactive install --no-recommends gcc make pkg-config \
-                gtk3-devel vte-devel pcre2-devel fontconfig dejavu-fonts \
-                adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" suse gcc make pkg-config \
+                gtk3-devel vte-devel pcre2-devel \
+                 xdg-utils desktop-file-utils
         elif command -v pacman >/dev/null 2>&1; then
-            run_root pacman -S --needed --noconfirm base-devel glib2-devel gtk3 vte3 pcre2 \
-                fontconfig ttf-dejavu adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" arch gcc make glib2-devel gtk3 vte3 pcre2 \
+                   xdg-utils desktop-file-utils
         elif command -v xbps-install >/dev/null 2>&1; then
-            run_root xbps-install -Sy base-devel pkgconf gtk+3-devel vte3-devel pcre2-devel \
-                fontconfig dejavu-fonts-ttf adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" void gcc make pkgconf gtk+3-devel vte3-devel pcre2-devel \
+                   xdg-utils desktop-file-utils
         elif command -v apk >/dev/null 2>&1; then
-            run_root apk add build-base pkgconf gtk+3.0-dev vte3-dev pcre2-dev \
-                fontconfig font-dejavu adwaita-icon-theme xdg-utils desktop-file-utils
+            "$root/install-missing-packages.sh" alpine gcc make musl-dev pkgconf gtk+3.0-dev vte3-dev pcre2-dev \
+                   xdg-utils desktop-file-utils
         elif command -v emerge >/dev/null 2>&1; then
-            run_root emerge --noreplace sys-devel/gcc dev-build/make dev-util/pkgconf \
-                x11-libs/gtk+:3 x11-libs/vte:2.91 dev-libs/libpcre2 media-libs/fontconfig \
-                media-fonts/dejavu x11-themes/adwaita-icon-theme x11-misc/xdg-utils dev-util/desktop-file-utils
+            "$root/install-missing-packages.sh" gentoo sys-devel/gcc dev-build/make dev-util/pkgconf \
+                x11-libs/gtk+:3 x11-libs/vte:2.91 dev-libs/libpcre2 \
+                  x11-misc/xdg-utils dev-util/desktop-file-utils
         else
             echo 'Install a C compiler, GNU make, pkg-config, GTK 3.24+, VTE 0.60+ (GTK 3), and PCRE2 development packages, then rerun with --no-deps.' >&2
             exit 1

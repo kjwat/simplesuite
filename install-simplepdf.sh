@@ -105,19 +105,19 @@ deps_ready() {
 if [ "$mode" != copy ]; then
     if [ "$dependencies" = 1 ] && ! deps_ready; then
         if [ "$host_os" = FreeBSD ]; then
-            run_root pkg install -y gmake pkgconf gtk3 evince adwaita-icon-theme desktop-file-utils
+            "$root/install-missing-packages.sh" freebsd gmake pkgconf gtk3 evince desktop-file-utils
         elif command -v apt-get >/dev/null 2>&1; then
-            run_root apt-get update
+
             evince_package=libevince-dev
             # Ubuntu 26.04 split the retained GTK 3 API from GTK 4 Evince.
             if apt-cache show libevince-gtk3-dev >/dev/null 2>&1; then
                 evince_package=libevince-gtk3-dev
             fi
-            run_root apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev "$evince_package" poppler-data adwaita-icon-theme desktop-file-utils
+            "$root/install-missing-packages.sh" debian gcc make libc6-dev pkg-config libgtk-3-dev "$evince_package" poppler-data desktop-file-utils
         elif command -v dnf >/dev/null 2>&1; then
-            run_root dnf install -y gcc make pkgconf-pkg-config gtk3-devel evince-devel poppler-data adwaita-icon-theme desktop-file-utils
+            "$root/install-missing-packages.sh" fedora gcc make pkgconf-pkg-config gtk3-devel evince-devel poppler-data desktop-file-utils
         elif command -v pacman >/dev/null 2>&1; then
-            run_root pacman -S --needed --noconfirm base-devel pkgconf gtk3 evince poppler-data adwaita-icon-theme desktop-file-utils
+            "$root/install-missing-packages.sh" arch gcc make pkgconf gtk3 evince poppler-data desktop-file-utils
         else fail 'Install the GTK 3 and Evince 3 development packages, then run --no-deps.'; fi
     fi
     deps_ready || fail 'Missing GTK 3 / Evince 3 development files; run without --no-deps or check PKG_CONFIG_PATH.'

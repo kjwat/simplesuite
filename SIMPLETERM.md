@@ -291,3 +291,9 @@ prebuilt installations, and migration to a real macOS application bundle.
 Behavior references: GNOME's [copy and paste guide](https://help.gnome.org/gnome-terminal/txt-copy-paste.html),
 [keyboard shortcuts](https://help.gnome.org/gnome-terminal/adv-keyboard-shortcuts.html),
 [VTE API](https://gnome.pages.gitlab.gnome.org/vte/gtk3/).
+
+Dependency installation uses `install-missing-packages.sh`: Ubuntu/Debian
+transactions are simulated and validated before unpacking. Installed packages,
+fonts, Fontconfig, FreeType and desktop themes are preserved. Other package
+managers currently require dependencies to be provisioned separately. `--no-deps`
+and staged installations continue to use existing dependencies.

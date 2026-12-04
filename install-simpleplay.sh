@@ -172,19 +172,19 @@ use_private_ffmpeg() {
 use_private_ffmpeg
 install_ffmpeg_dependencies() {
     if [ "$host_os" = FreeBSD ]; then
-        run_root pkg install -y libgme libopenmpt nasm openssl
+        "$root/install-missing-packages.sh" freebsd libgme libopenmpt nasm openssl
     elif command -v apt-get >/dev/null 2>&1; then
-        run_root apt-get install -y --no-install-recommends libgme-dev libopenmpt-dev libdav1d-dev libssl-dev zlib1g-dev nasm curl xz-utils
+        "$root/install-missing-packages.sh" debian libgme-dev libopenmpt-dev libdav1d-dev libssl-dev zlib1g-dev nasm curl xz-utils
     elif command -v dnf >/dev/null 2>&1; then
-        run_root dnf install -y 'pkgconfig(libgme)' 'pkgconfig(libopenmpt)' 'pkgconfig(dav1d)' openssl-devel 'pkgconfig(zlib)' nasm curl xz
+        "$root/install-missing-packages.sh" fedora 'pkgconfig(libgme)' 'pkgconfig(libopenmpt)' 'pkgconfig(dav1d)' openssl-devel 'pkgconfig(zlib)' nasm curl xz
     elif command -v pacman >/dev/null 2>&1; then
-        run_root pacman -S --needed --noconfirm libgme libopenmpt dav1d nasm curl
+        "$root/install-missing-packages.sh" arch libgme libopenmpt dav1d nasm curl
     elif command -v zypper >/dev/null 2>&1; then
-        run_root zypper --non-interactive install 'pkgconfig(libgme)' 'pkgconfig(libopenmpt)' 'pkgconfig(dav1d)' libopenssl-devel 'pkgconfig(zlib)' nasm curl xz
+        "$root/install-missing-packages.sh" suse 'pkgconfig(libgme)' 'pkgconfig(libopenmpt)' 'pkgconfig(dav1d)' libopenssl-devel 'pkgconfig(zlib)' nasm curl xz
     elif command -v apk >/dev/null 2>&1; then
-        run_root apk add libgme-dev libopenmpt-dev dav1d-dev openssl-dev zlib-dev nasm curl xz
+        "$root/install-missing-packages.sh" alpine libgme-dev libopenmpt-dev dav1d-dev openssl-dev zlib-dev nasm curl xz
     elif command -v xbps-install >/dev/null 2>&1; then
-        run_root xbps-install -Sy libgme-devel libopenmpt-devel libdav1d-devel openssl-devel zlib-devel nasm curl xz
+        "$root/install-missing-packages.sh" void libgme-devel libopenmpt-devel libdav1d-devel openssl-devel zlib-devel nasm curl xz
     else fail 'Install libgme, libopenmpt, OpenSSL, zlib development packages and nasm for the private FFmpeg build.'; fi
 }
 prepare_homebrew() {
@@ -240,35 +240,35 @@ if [ "$mode" != copy ]; then
         printf '%s\n' 'Installing SimplePlay build dependencies…'
         if [ "$host_os" = Darwin ]; then
             [ "$(id -u)" != 0 ] || fail 'Run Homebrew as your regular user.'
-            brew install make pkgconf glib cairo ffmpeg sdl2 libass fluid-synth libsidplayfp json-glib
+            "$root/install-missing-packages.sh" macos make pkgconf glib cairo ffmpeg sdl2 libass fluid-synth libsidplayfp json-glib
             prepare_homebrew
         elif [ "$host_os" = FreeBSD ]; then
             gtk_packages=
-            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3 adwaita-icon-theme desktop-file-utils'; fi
-            run_root pkg install -y gmake pkgconf ffmpeg sdl2 libass fluidsynth libsidplayfp json-glib fluid-soundfont $gtk_packages
+            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3  desktop-file-utils'; fi
+            "$root/install-missing-packages.sh" freebsd gmake pkgconf ffmpeg sdl2 libass fluidsynth libsidplayfp json-glib fluid-soundfont $gtk_packages
         elif command -v apt-get >/dev/null 2>&1; then
-            run_root apt-get update
+
             gtk_packages=
-            if [ "$headless_only" = 0 ]; then gtk_packages='libgtk-3-dev adwaita-icon-theme desktop-file-utils'; fi
-            run_root env DEBIAN_FRONTEND=noninteractive "$(command -v apt-get)" install -y --no-install-recommends \
-                build-essential pkg-config libglib2.0-dev libcairo2-dev libavformat-dev libavcodec-dev libavutil-dev \
+            if [ "$headless_only" = 0 ]; then gtk_packages='libgtk-3-dev  desktop-file-utils'; fi
+            "$root/install-missing-packages.sh" debian \
+                gcc g++ make libc6-dev pkg-config libglib2.0-dev libcairo2-dev libavformat-dev libavcodec-dev libavutil-dev \
                 libavfilter-dev libswscale-dev libswresample-dev libsdl2-dev libass-dev \
-                libfluidsynth-dev libsidplayfp-dev libjson-glib-dev timgm6mb-soundfont fonts-dejavu-core $gtk_packages
+                libfluidsynth-dev libsidplayfp-dev libjson-glib-dev timgm6mb-soundfont $gtk_packages
         elif command -v dnf >/dev/null 2>&1; then
             gtk_packages=
-            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3-devel adwaita-icon-theme desktop-file-utils'; fi
+            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3-devel  desktop-file-utils'; fi
             ffmpeg_devel=ffmpeg-free-devel
             if rpm -q ffmpeg-devel >/dev/null 2>&1; then ffmpeg_devel=ffmpeg-devel; fi
-            run_root dnf install -y gcc gcc-c++ make pkgconf-pkg-config glib2-devel cairo-devel "$ffmpeg_devel" SDL2-devel libass-devel \
+            "$root/install-missing-packages.sh" fedora gcc gcc-c++ make pkgconf-pkg-config glib2-devel cairo-devel "$ffmpeg_devel" SDL2-devel libass-devel \
                 fluidsynth-devel libsidplayfp-devel json-glib-devel fluid-soundfont-gm $gtk_packages
         elif command -v pacman >/dev/null 2>&1; then
             gtk_packages=
-            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3 adwaita-icon-theme desktop-file-utils'; fi
-            run_root pacman -S --needed --noconfirm base-devel pkgconf glib2 glib2-devel cairo ffmpeg sdl2 libass fluidsynth libsidplayfp json-glib soundfont-fluid $gtk_packages
+            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3  desktop-file-utils'; fi
+            "$root/install-missing-packages.sh" arch gcc make pkgconf glib2 glib2-devel cairo ffmpeg sdl2 libass fluidsynth libsidplayfp json-glib soundfont-fluid $gtk_packages
         elif command -v zypper >/dev/null 2>&1; then
             gtk_packages=
-            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3-devel adwaita-icon-theme desktop-file-utils'; fi
-            run_root zypper --non-interactive install gcc gcc-c++ make pkgconf-pkg-config glib2-devel cairo-devel ffmpeg-devel \
+            if [ "$headless_only" = 0 ]; then gtk_packages='gtk3-devel  desktop-file-utils'; fi
+            "$root/install-missing-packages.sh" suse gcc gcc-c++ make pkgconf-pkg-config glib2-devel cairo-devel ffmpeg-devel \
                 'pkgconfig(sdl2)' libass-devel fluidsynth-devel libsidplayfp-devel json-glib-devel fluid-soundfont-gm $gtk_packages
         else fail 'Provision GTK 3, FFmpeg, SDL 2, libass and a C compiler, then use --no-deps.'; fi
     fi
