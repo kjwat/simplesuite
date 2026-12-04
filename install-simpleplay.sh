@@ -5,6 +5,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 mode=install
 dependencies=1
+system_ffmpeg=0
 headless_only=${SIMPLEPLAY_HEADLESS_ONLY:-0}
 stage=${DESTDIR:-}
 build_dir=${SIMPLEPLAY_BUILD_DIR:-$root/build}
@@ -23,6 +24,7 @@ Build and install SimplePlay, a native GTK media player using FFmpeg libraries.
 Run as your normal user. Only packages and system copying need administrator access.
 
   --no-deps       Use dependencies already installed on the system
+  --system-ffmpeg Use system FFmpeg and report unavailable formats without building FFmpeg
   --build-only    Build without copying to system directories
   --headless-only Build/install simpleplay-core without GTK or a desktop launcher
   --uninstall     Remove the player and launcher, preserving settings and packages
@@ -46,6 +48,7 @@ select_mode() {
 for arg in "$@"; do
     case $arg in
         --no-deps) dependencies=0 ;;
+        --system-ffmpeg) system_ffmpeg=1 ;;
         --build-only) select_mode build ;;
         --headless-only) headless_only=1 ;;
         --uninstall) select_mode uninstall ;;
@@ -144,6 +147,7 @@ if [ "$mode" = uninstall ]; then
 fi
 
 case $build_dir in /*) ;; *) build_dir=$root/$build_dir ;; esac
+if [ "$system_ffmpeg" = 1 ]; then build_dir=$build_dir/system-ffmpeg; fi
 if [ "$mode" != copy ]; then mkdir -p -- "$build_dir"; fi
 build_dir=$(CDPATH='' cd -P -- "$build_dir" && pwd -P)
 [ "$build_dir" != "$root" ] || fail 'Build outputs must stay in a build directory.'
@@ -160,7 +164,7 @@ fi
 pkg_config=${PKG_CONFIG:-pkg-config}
 use_private_ffmpeg() {
     private_ffmpeg=$build_dir/simpleplay-ffmpeg/prefix
-    [ -f "$private_ffmpeg/.release" ] || return 0
+    [ "$system_ffmpeg" = 0 ] && [ -f "$private_ffmpeg/.release" ] || return 0
     PKG_CONFIG_PATH=$private_ffmpeg/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
     LD_LIBRARY_PATH=$private_ffmpeg/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
     export PKG_CONFIG_PATH LD_LIBRARY_PATH
@@ -269,7 +273,7 @@ if [ "$mode" != copy ]; then
         else fail 'Provision GTK 3, FFmpeg, SDL 2, libass and a C compiler, then use --no-deps.'; fi
     fi
     deps_ready || fail 'Missing build dependencies; run without --no-deps, or check PKG_CONFIG_PATH.'
-    if [ -f "$private_ffmpeg/.release" ]; then
+    if [ "$system_ffmpeg" = 0 ] && [ -f "$private_ffmpeg/.release" ]; then
         # Revisit the pinned release even when an older private SDK already
         # passes the format baseline. Upstream pin changes must reach reruns.
         previous_ffmpeg_release=$(cat "$private_ffmpeg/.release")
@@ -303,7 +307,7 @@ for program in $programs; do
     [ -x "$build_dir/$program" ] || fail "No compiled $program executable was found."
     "$build_dir/$program" --version >/dev/null || fail "The compiled $program cannot run; check its shared libraries."
 done
-if ! "$build_dir/simpleplay-core" --check-formats; then
+if [ "$system_ffmpeg" = 0 ] && ! "$build_dir/simpleplay-core" --check-formats; then
     [ "$mode" != copy ] || fail 'Built SimplePlay lacks required formats; rebuild with install-simpleplay.sh.'
     [ "$host_os" != Darwin ] || fail 'Install a full-codec Homebrew FFmpeg build with libgme and libopenmpt.'
     printf '%s\n' 'Building private FFmpeg to supply the required playback formats…'
@@ -314,6 +318,10 @@ if ! "$build_dir/simpleplay-core" --check-formats; then
     rm -f -- "$build_dir/simpleplay-synth.o" "$build_dir/simpleplay" "$build_dir/simpleplay-core"
     "$make_command" -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" "$build_target"
     "$build_dir/simpleplay-core" --check-formats || fail 'Private FFmpeg is missing required formats.'
+fi
+if [ "$system_ffmpeg" = 1 ] && [ "$mode" != copy ]; then
+    "$build_dir/simpleplay-core" --check-formats ||
+        printf '%s\n' 'Continuing with the formats provided by system FFmpeg.'
 fi
 if [ "$mode" != copy ]; then
     temporary_file=$(mktemp "$build_dir/.simpleplay-build-libraries.XXXXXX")
@@ -330,7 +338,13 @@ if [ "$headless_only" = 0 ] && { [ -e "$compat" ] || [ -L "$compat" ]; }; then
 fi
 
 if [ -z "$stage" ] && [ "$(id -u)" != 0 ]; then
-    run_root env DESTDIR= SIMPLEPLAY_BUILD_DIR="$build_dir" SIMPLEPLAY_HEADLESS_ONLY="$headless_only" /bin/sh "$root/install-simpleplay.sh" --copy-built
+    set -- --copy-built
+    copy_build_dir=$build_dir
+    if [ "$system_ffmpeg" = 1 ]; then
+        set -- "$@" --system-ffmpeg
+        copy_build_dir=${build_dir%/system-ffmpeg}
+    fi
+    run_root env DESTDIR= SIMPLEPLAY_BUILD_DIR="$copy_build_dir" SIMPLEPLAY_HEADLESS_ONLY="$headless_only" /bin/sh "$root/install-simpleplay.sh" "$@"
 else
     install -d -m 755 "$bindir" "$assets"
     install_file() {
@@ -341,7 +355,7 @@ else
         temporary_file=
     }
     install_file 644 "$root/SIMPLEPLAY.md" "$assets/SIMPLEPLAY.md"
-    if [ -f "$private_ffmpeg/.release" ]; then
+    if [ "$system_ffmpeg" = 0 ] && [ -f "$private_ffmpeg/.release" ]; then
         install -d -m 755 "$assets/lib"
         for library in "$private_ffmpeg"/lib/lib*.so.*; do
             [ -f "$library" ] || continue
