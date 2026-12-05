@@ -783,7 +783,7 @@ static gboolean video_output(Session *s, AVFrame *frame, VideoScale *scale,
         matrix = (const int32_t *)frame_matrix->data;
         matrix_size = frame_matrix->size;
     }
-#if LIBAVCODEC_VERSION_MAJOR >= 61
+#if LIBAVCODEC_VERSION_INT >= AV_VERSION_INT(60, 30, 100)
     const AVPacketSideData *stream_matrix = av_packet_side_data_get(stream->codecpar->coded_side_data,
         stream->codecpar->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
     if (!matrix && stream_matrix) {

@@ -121,10 +121,10 @@ if [ "$mode" != copy ]; then
         else fail 'Install the GTK 3 and Evince 3 development packages, then run --no-deps.'; fi
     fi
     deps_ready || fail 'Missing GTK 3 / Evince 3 development files; run without --no-deps or check PKG_CONFIG_PATH.'
-    "$make_command" -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" simplepdf
+    "$make_command" --no-print-directory -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" simplepdf
 fi
 [ -x "$build_dir/simplepdf" ] || fail 'Compiled executable not found.'
-"$build_dir/simplepdf" --version
+"$build_dir/simplepdf" --version >/dev/null
 [ "$mode" != build ] || exit 0
 if [ -z "$stage" ] && [ "$(id -u)" != 0 ]; then
     run_root env SIMPLEPDF_BUILD_DIR="$build_dir" SIMPLEPDF_NONINTERACTIVE=1 /bin/sh "$root/install-simplepdf.sh" --copy-built
@@ -151,4 +151,6 @@ if [ -z "$stage" ]; then
     legacy=${HOME:-}/.local/bin/simplepdf
     if [ -f "$legacy" ] && cmp -s "$legacy" "$bindir/simplepdf"; then rm -f -- "$legacy"; fi
 fi
-printf 'Installed SimplePDF to %s\n' "$bindir"
+if [ "$mode" != copy ]; then
+    printf 'Installed SimplePDF to %s\n' "$bindir"
+fi

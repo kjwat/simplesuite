@@ -299,7 +299,7 @@ if [ "$mode" != copy ]; then
         printf '%s\n' 'Rebuilding SimplePlay for the installed playback libraries.'
         rm -f -- "$build_dir/simpleplay-synth.o" "$build_dir/simpleplay" "$build_dir/simpleplay-core"
     fi
-    "$make_command" -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" "$build_target"
+    "$make_command" --no-print-directory -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" "$build_target"
 fi
 programs=simpleplay-core
 if [ "$headless_only" = 0 ]; then programs="$programs simpleplay"; fi
@@ -316,7 +316,7 @@ if [ "$system_ffmpeg" = 0 ] && ! "$build_dir/simpleplay-core" --check-formats; t
     use_private_ffmpeg
     # Header/ABI changes also require rebuilding the C++ bridge.
     rm -f -- "$build_dir/simpleplay-synth.o" "$build_dir/simpleplay" "$build_dir/simpleplay-core"
-    "$make_command" -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" "$build_target"
+    "$make_command" --no-print-directory -C "$root" BUILD_DIR="$make_build_dir" PKG_CONFIG="$pkg_config" "$build_target"
     "$build_dir/simpleplay-core" --check-formats || fail 'Private FFmpeg is missing required formats.'
 fi
 if [ "$system_ffmpeg" = 1 ] && [ "$mode" != copy ]; then
@@ -392,4 +392,6 @@ if [ -z "$stage" ] && [ "$(id -u)" != 0 ]; then
         esac
     fi
 fi
-printf 'Installed SimplePlay to %s\n' "$bindir"
+if [ "$mode" != copy ]; then
+    printf 'Installed SimplePlay to %s\n' "$bindir"
+fi
