@@ -54,6 +54,21 @@ class PolicyChecks(unittest.TestCase):
                     route = engines.route(source, target)
                     self.assertFalse(any(ext in {"txt", "md"} for ext, _ in route), (source, target, route))
 
+    def test_mobi_pdf_with_the_bundled_reader(self):
+        engines = engine.Engines()
+        engines.calibre = None
+        engines.mobi = "simplebook-mobi"
+        engines.office = "soffice"
+        engines.pandoc = "pandoc"
+        engines.pandoc_in, engines.pandoc_out = {"epub"}, {"docx"}
+        self.assertEqual(engines.route("mobi", "pdf"),
+                         [("epub", "mobi_unpack"), ("docx", "pandoc"), ("pdf", "office")])
+        with patch.object(engines, "mobi", None):
+            with self.assertRaises(engine.ConversionError):
+                engines.route("mobi", "pdf")
+        engines.calibre = "ebook-convert"
+        self.assertEqual(engines.route("mobi", "pdf"), [("pdf", "calibre")])
+
     def test_table_extraction_keeps_columns_and_prose(self):
         parser = engine.TableText()
         parser.feed('<html><head><title>Hidden</title><style>hide</style></head><body>'

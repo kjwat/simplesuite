@@ -60,7 +60,7 @@ and active conversions intact.
 | Formats | Engine |
 | --- | --- |
 | DOC, DOCX, DOCM, DOT, DOTX, ODT, RTF, PDF | LibreOffice Writer; Calibre/Pandoc where appropriate |
-| EPUB, MOBI, AZW3, FB2, PDB, LRF, TCR, RB, SNB | Calibre; Pandoc handles a subset without Calibre |
+| EPUB, MOBI, AZW3, FB2, PDB, LRF, TCR, RB, SNB | Calibre, Pandoc and the bundled MOBI/AZW3 reader |
 | XLS, XLSX, ODS, CSV | LibreOffice Calc; tables map to cells, prose to rows |
 | HTML | A single portable file with generated local images and CSS embedded |
 | TXT, Markdown | UTF-8 text; Pandoc and text extraction tools |
@@ -75,6 +75,9 @@ restart after installing another engine.
 Calibre is discovered on PATH, in `/opt/calibre`, or inside its macOS app.
 LibreOffice is discovered on PATH or inside its macOS app. Python 3.9 or newer
 is required by the helper; it uses only the Python standard library.
+
+MOBI and AZW3 can export to PDF using the bundled reader, Pandoc and
+LibreOffice Writer. The book is reflowed into document pages.
 
 Ebook PDF exports through Calibre use US Letter pages with one-inch margins
 on all four sides, matching the Convertio reference. Office documents keep
@@ -96,6 +99,7 @@ every direction offered by Convertio's hosted service.
 
 ```sh
 simplechange --to mobi book.epub
+simplechange --to pdf book.mobi
 simplechange --to docx --output-dir ~/Documents/converted book.epub
 simplechange --to epub chapter.docx chapter2.odt
 simplechange --no-clobber --to pdf report.docx

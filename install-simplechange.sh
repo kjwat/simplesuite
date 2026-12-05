@@ -24,7 +24,7 @@ esac
 if [ "$payload" -eq 1 ]; then
     # This branch only copies already-built, already-tested artifacts.
     mkdir -p "$destination"
-    for name in simplechange-engine simplechange; do
+    for name in simplebook-mobi simplechange-engine simplechange; do
         install -m 755 "$root/build/$name" "$destination/.$name.tmp"
         mv -f "$destination/.$name.tmp" "$destination/$name"
         cmp "$root/build/$name" "$destination/$name"

@@ -432,6 +432,9 @@ class Engines:
     def __init__(self):
         self.office = shutil.which("soffice") or shutil.which("libreoffice")
         self.calibre = shutil.which("ebook-convert")
+        bundled_mobi = Path(__file__).resolve().with_name("simplebook-mobi")
+        self.mobi = (str(bundled_mobi) if bundled_mobi.is_file() and os.access(bundled_mobi, os.X_OK)
+                     else shutil.which("simplebook-mobi"))
         if not self.office and sys.platform == "darwin":
             path = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
             self.office = str(path) if path.is_file() else None
@@ -478,6 +481,8 @@ class Engines:
                 if target == "txt":
                     cost += 8
                 result.append((target, cost, "calibre"))
+        if self.mobi and source in {"mobi", "azw3"}:
+            result.append(("epub", 5, "mobi_unpack"))
         if self.pandoc:
             name = PANDOC_NAMES.get(source, source)
             if name in self.pandoc_in and source != "txt":
@@ -825,6 +830,11 @@ def step(source, source_ext, target, engine, work, engines, runner, progress):
             if target == "html":
                 self_contained_html(produced)
             shutil.copyfile(produced, dest)
+    elif engine == "mobi_unpack":
+        # The bundled reader names its EPUB after the input basename.
+        staged = dest.with_suffix("." + source_ext)
+        staged.symlink_to(source)
+        runner.run([engines.mobi, "-e", "-o", ".", staged.name], work)
     elif engine == "calibre":
         actual = dest if target != "html" else work / "result.htmlz"
         args = [engines.calibre, source, actual, "--output-profile", "default"]
@@ -1041,7 +1051,9 @@ def convert(path, target, output_dir, engines, reporter, timeout=600, no_clobber
                 work.mkdir()
                 start = 3 + index * 90 / len(route)
                 span = 90 / len(route)
-                message = f"{current_ext.upper()} to {dest_ext.upper()} · " + {"office": "LibreOffice", "calibre": "Calibre", "pandoc": "Pandoc"}.get(engine, "Preparing document")
+                label = {"office": "LibreOffice", "calibre": "Calibre",
+                         "pandoc": "Pandoc", "mobi_unpack": "SimpleBook"}.get(engine, "Preparing document")
+                message = f"{current_ext.upper()} to {dest_ext.upper()} · {label}"
                 reporter.progress(start, message)
                 current = step(current, current_ext, dest_ext, engine, work, engines, runner,
                                lambda p, start=start, span=span, msg=message: reporter.progress(start + span * p / 100, msg))
@@ -1112,9 +1124,10 @@ def main(argv=None):
     engines = Engines()
     if args.check:
         for name, command in [("LibreOffice", engines.office), ("Calibre", engines.calibre), ("Pandoc", engines.pandoc),
+                              ("SimpleBook MOBI", engines.mobi),
                               *((k, v) for k, v in engines.tools.items())]:
             print(f"{name}\t{command or 'not installed'}")
-        return 0 if engines.office or engines.calibre or engines.pandoc else 1
+        return 0 if engines.office or engines.calibre or engines.pandoc or engines.mobi else 1
     if args.catalog_all:
         for item in catalog(engines):
             print("\t".join(["FORMAT", item["ext"], item["category"], "1" if item["enabled"] else "0", item["label"], item["reason"]]))

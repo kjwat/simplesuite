@@ -90,7 +90,7 @@ ifeq ($(filter simplechange-engine,$(PROGRAMS)),)
 override PROGRAMS += simplechange-engine
 endif
 endif
-ifneq ($(filter simplebook,$(PROGRAMS)),)
+ifneq ($(filter simplebook simplechange,$(PROGRAMS)),)
 ifeq ($(filter simplebook-mobi,$(PROGRAMS)),)
 override PROGRAMS += simplebook-mobi
 endif
@@ -398,7 +398,7 @@ $(TARGET_PREFIX)simpleburn: simpleburn.c simpleburn-platform.h simpleproc.h simp
 	printf '  CC  simpleburn\n'
 	$(CC) $(CPPFLAGS) $(NCURSESW_CFLAGS) $(CFLAGS) $< $(LDFLAGS) $(NCURSESW_LIBS) $(SIMPLEBURN_LIBS) -o $@
 
-$(TARGET_PREFIX)simplechange: simplechange.c simpleproc.h simpleui.h $(TARGET_PREFIX)simplechange-engine | $(BUILD_DIR)
+$(TARGET_PREFIX)simplechange: simplechange.c simpleproc.h simpleui.h $(TARGET_PREFIX)simplechange-engine | $(BUILD_DIR) $(TARGET_PREFIX)simplebook-mobi
 	printf '  CC  simplechange\n'
 	$(CC) $(CPPFLAGS) $(NCURSESW_CFLAGS) $(CFLAGS) simplechange.c $(LDFLAGS) $(NCURSESW_LIBS) -o $@
 
