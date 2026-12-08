@@ -212,6 +212,39 @@ class FileChecks(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result.stat().st_mode & 0o777, 0o600)
 
+    def test_calibre_pdf_inlines_an_indirect_page_list(self):
+        page_list = b"[4 0 R 5 0 R]"
+        source = self.root / "book.epub"
+        engines = engine.Engines()
+        engines.calibre, engines.calibre_debug = "ebook-convert", None
+        runner = engine.Runner(engine.Reporter(False), 60)
+        for kids in (b"3 0 R", page_list):
+            with self.subTest(kids=kids):
+                pdf = bytearray(b"%PDF-1.4\n")
+                objects = [b"<</Type/Catalog/Pages 2 0 R>>",
+                           b"<</Type/Pages/Count 2/Kids " + kids + b">>", page_list,
+                           b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>",
+                           b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>"]
+                xref = bytearray(b"xref\n0 6\n0000000000 65535 f \n")
+                for number, obj in enumerate(objects, 1):
+                    xref.extend(b"%010d 00000 n \n" % len(pdf))
+                    pdf.extend(b"%d 0 obj\n%s\nendobj\n" % (number, obj))
+                pdf.extend(xref + b"trailer\n<</Root 1 0 R/Size 6>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf))
+
+                def write_pdf(args, _cwd, _progress):
+                    Path(args[2]).write_bytes(pdf)
+
+                with patch.object(runner, "run", side_effect=write_pdf):
+                    dest = engine.step(source, "epub", "pdf", "calibre", self.root, engines, runner, None)
+                result = dest.read_bytes()
+                self.assertEqual(result[:len(pdf)], pdf)
+                if kids == page_list:
+                    self.assertEqual(result, pdf)
+                else:
+                    self.assertIn(b"2 0 obj\n<</Type/Pages/Count 2/Kids [4 0 R 5 0 R]>>", result[len(pdf):])
+                    engine.inline_calibre_page_list(dest)
+                    self.assertEqual(dest.read_bytes(), result)
+
 
 class ProcessChecks(unittest.TestCase):
     def test_timeout_stops_converter(self):

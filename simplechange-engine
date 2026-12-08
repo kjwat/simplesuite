@@ -800,6 +800,76 @@ def djvu_from_pdf(source, dest, work, engines, runner, progress):
         runner.run([tools["djvm"], "-i", dest, part], work)
 
 
+def inline_calibre_page_list(path):
+    """Keep Poppler from reparsing Calibre's full page list for every page."""
+    with path.open("r+b") as pdf:
+        end = pdf.seek(0, os.SEEK_END)
+        pdf.seek(max(0, end - 4096))
+        footer = re.search(rb"\bstartxref\s+(\d{1,10})\s+%%EOF\s*\Z", pdf.read())
+        if not footer or not 0 < int(footer[1]) < end:
+            return
+        xref = int(footer[1])
+        pdf.seek(xref)
+        # Calibre emits a classic, single-section cross-reference table.
+        # Pass through layouts outside this narrow rewrite.
+        if pdf.readline(16).strip() != b"xref":
+            return
+        section = re.fullmatch(rb"0\s+(\d{1,10})\s*", pdf.readline(32))
+        if not section:
+            return
+        size = int(section[1])
+        table = pdf.tell()
+        if table + size * 20 >= end:
+            return
+        pdf.seek(table + size * 20)
+        trailer = re.match(rb"trailer\s*(<<.*?>>)\s*startxref\b", pdf.read(4096), re.S)
+        if not trailer or re.search(rb"/(?:Prev|XRefStm|Encrypt)\b", trailer[1]):
+            return
+        root = re.search(rb"/Root\s+(\d{1,10})\s+0\s+R\b", trailer[1])
+        trailer_size = re.search(rb"/Size\s+(\d{1,10})\b", trailer[1])
+        if not root or not trailer_size or int(trailer_size[1]) != size:
+            return
+
+        def read_object(number, limit):
+            if not 0 < number < size:
+                return b""
+            pdf.seek(table + number * 20)
+            entry = re.fullmatch(rb"(\d{10}) 00000 n(?: \n|\r\n| \r)", pdf.read(20))
+            if not entry or not 0 < int(entry[1]) < xref:
+                return b""
+            position = int(entry[1])
+            pdf.seek(position)
+            data = pdf.read(min(limit, xref - position))
+            obj = re.match(rb"%d\s+0\s+obj\b(.*?)\bendobj\b" % number, data, re.S)
+            return obj[1].strip() if obj else b""
+
+        catalog = read_object(int(root[1]), 4096)
+        pages = re.search(rb"/Pages\s+(\d{1,10})\s+0\s+R\b", catalog)
+        if not pages or not re.search(rb"/Type\s*/Catalog\b", catalog):
+            return
+        page_tree = int(pages[1])
+        tree = read_object(page_tree, 4096)
+        kids = re.fullmatch(rb"(<<\s*/Type\s*/Pages\s*/Count\s+(\d{1,10})\s*/Kids\s*)(\d{1,10})\s+0\s+R\s*>>", tree)
+        if not kids or not 0 < int(kids[2]) < size:
+            return
+        count = int(kids[2])
+        page_list = read_object(int(kids[3]), 1024 + count * 32)
+        if (not re.fullmatch(rb"\[\s*(?:[1-9]\d*\s+\d+\s+R(?=\s|\])\s*)+\]", page_list)
+                or page_list.count(b"R") != count):
+            return
+
+        # Append a replacement for the page-tree object, keeping the existing
+        # page objects, content streams, links, and metadata at their offsets.
+        replacement = b"%d 0 obj\n%s%s>>\nendobj\n" % (page_tree, kids[1], page_list)
+        new_xref = end + 1 + len(replacement)
+        if new_xref >= 10**10:
+            return
+        pdf.seek(end)
+        pdf.write(b"\n" + replacement +
+                  b"xref\n%d 1\n%010d 00000 n \ntrailer\n%s /Prev %d>>\nstartxref\n%d\n%%%%EOF\n"
+                  % (page_tree, end + 1, trailer[1][:-2], xref, new_xref))
+
+
 def step(source, source_ext, target, engine, work, engines, runner, progress):
     dest = work / ("result." + target)
     if engine == "office":
@@ -936,6 +1006,8 @@ def step(source, source_ext, target, engine, work, engines, runner, progress):
     if target == "txt" and not dest.read_text(encoding="utf-8-sig").strip():
         raise ConversionError("The document contains no readable text. Scanned pages need OCR.")
     validate(dest, target)
+    if engine == "calibre" and target == "pdf":
+        inline_calibre_page_list(dest)
     return dest
 
 
