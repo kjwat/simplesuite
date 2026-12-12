@@ -26,7 +26,7 @@ that build.
 
 Cached native builds record the host release, compiler, flags and pkg-config SDK
 metadata. Changes rebuild programs and their compiled inputs, including the
-desktop players and embedded PDF view, without requiring a manual clean after a
+desktop players and PDF reader, without requiring a manual clean after a
 distribution upgrade. Unchanged environments retain their cached outputs.
 SimpleMail's standard-library helper supports both older IMAP buffering and the
 native buffers in current Python releases; the installer must update the helper

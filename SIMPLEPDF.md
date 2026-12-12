@@ -1,9 +1,8 @@
 # SimplePDF
 
-SimplePDF is a small native GTK 3 PDF reader using Evince's document backend
-and an embedded copy of its view code with cache precision and redraw fixes. It renders the original pages through Poppler, retaining embedded
-fonts, vectors, images and original page layout. Native pinch zoom, smooth
-scrolling and selection belong to the mature Evince view.
+SimplePDF uses the system GTK 3 Evince libraries. Its document window embeds
+the same EvView widget as Evince. Both readers use the installed PDF backend,
+page cache implementation and Cairo painting code for text and scanned pages.
 
 Run `./install-simplepdf.sh` as your regular user to install dependencies, build,
 and install to `/usr/local`. `--no-deps`, `--build-only`, `--uninstall` and an
@@ -36,10 +35,12 @@ normally. Use SimpleBook for reflowed terminal text and ebook formats.
 
 Pinch requires the session/input driver to deliver native GTK gesture events.
 Ctrl+wheel is also available; it is a separate input method, not evidence of a
-physical touchpad test. PDF zoom uses Evince's monitor DPI conversion, separately
-from desktop UI font scaling. The view includes Evince's page frame and reader
-styles. The corrected view is part of the normal executable; no preview launcher
-or loader override is needed. System Poppler, Cairo and FreeType remain in use.
-There are no global font configuration changes or sharpening filters.
-See [rendering investigation](SIMPLEPDF-RENDERING.md) for the verified omissions,
-shared cache/redraw defects, validation limits, and optional pipeline probe.
+physical touchpad test. A first open reads Evince's saved sizing mode and zoom
+for the PDF when available, then falls back to Evince's defaults. The fallback when neither source supplies a sizing mode is fit-width. Reopening in SimplePDF restores its own saved position and zoom.
+Fit-width and fit-page depend on the space available in each reader's window.
+
+For a pixel comparison against the installed GTK 3 Evince application, run
+`make test-simplepdf-evince`. The check opens the same document in both programs
+on a private display and compares text crops at four scales, including a
+half-pixel rounding boundary. It requires Xvfb, xauth, dbus-run-session,
+Python with Pillow and Pycairo, and the Evince executable.

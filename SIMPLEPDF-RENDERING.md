@@ -1,4 +1,11 @@
-# SimplePDF rendering pipeline audit — 2026-10-21
+# SimplePDF rendering
+
+SimplePDF 1.1 uses the installed GTK 3 Evince view and document libraries.
+The normal executable imports `ev_view_new` from libevview. The current
+cross-application test is `make test-simplepdf-evince`. The October audit below
+describes the previous embedded-view build and its diagnostic targets.
+
+## Historical SimplePDF rendering pipeline audit — 2026-10-21
 
 The audit found two reproducible defects in the shared Evince view library and
 several differences in SimplePDF's integration. The defects were first corrected in an isolated test library. The normal

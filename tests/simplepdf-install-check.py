@@ -7,7 +7,7 @@ import tempfile
 source=Path(__file__).resolve().parent.parent
 with tempfile.TemporaryDirectory(prefix='simplepdf-install-') as temporary:
     stage=Path(temporary)/'stage'
-    env=dict(os.environ,DESTDIR=str(stage),SIMPLEPDF_BUILD_DIR=str(source/'build'))
+    env=dict(os.environ,DESTDIR=str(stage),SIMPLEPDF_BUILD_DIR=os.environ.get('SIMPLEPDF_BUILD_DIR',str(source/'build')))
     subprocess.run([str(source/'install-simplepdf.sh'),'--copy-built'],env=env,check=True)
     local=stage/'usr/local'
     assert os.access(local/'bin/simplepdf',os.X_OK)
@@ -17,11 +17,14 @@ with tempfile.TemporaryDirectory(prefix='simplepdf-install-') as temporary:
     assert 'Exec=simplepdf %F' in text and 'Terminal=false' in text
     assert (local/'share/simplesuite/simplepdf/simplepdf.svg').exists()
     assert (local/'share/simplesuite/simplepdf/EVINCE-NOTICE.md').exists()
-    # The normal executable must carry the fixes, independent of audit folders
-    # and loader overrides. A system libevview dependency would lose them.
+    # Both applications must resolve the distro's EvView. Defined view symbols
+    # in the executable would override the shared implementation.
     if os.uname().sysname=='Linux':
-        dynamic=subprocess.check_output(['readelf','-d',str(local/'bin/simplepdf')],text=True)
-        assert 'libevview3.so' not in dynamic, dynamic
+        binary=str(local/'bin/simplepdf')
+        dynamic=subprocess.check_output(['readelf','-d',binary],text=True)
+        assert 'libevview3.so' in dynamic and 'libevdocument3.so' in dynamic, dynamic
+        symbols=subprocess.check_output(['nm','-D',binary],text=True)
+        assert any(line.split()==['U','ev_view_new'] for line in symbols.splitlines())
         assert 'RUNPATH' not in dynamic and 'RPATH' not in dynamic, dynamic
     clean_env=dict(os.environ)
     clean_env.pop('LD_LIBRARY_PATH',None);clean_env.pop('LD_PRELOAD',None)

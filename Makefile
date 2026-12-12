@@ -1065,7 +1065,9 @@ test-simplewords-frames: tests/simplewords-frames-pty.py tests/simplesearch-chec
 	$(PYTHON) tests/simplewords-frames-pty.py $(TARGET_PREFIX)simplewords
 
 # Optional native PDF viewer: terminal builds do not require GTK/Evince.
-SIMPLEPDF_PACKAGES := gtk+-3.0 gtk+-unix-print-3.0 evince-document-3.0 gthread-2.0
+SIMPLEPDF_PACKAGES := gtk+-3.0 evince-view-3.0 evince-document-3.0
+# Only the historical cache and damage reproductions build the patched 48.1 view.
+SIMPLEPDF_AUDIT_PACKAGES := gtk+-3.0 gtk+-unix-print-3.0 evince-document-3.0 gthread-2.0
 SIMPLEPDF_VIEW_DIR := third_party/evince
 SIMPLEPDF_VIEW_BUILD := $(BUILD_DIR)/simplepdf-evince
 SIMPLEPDF_VIEW_SOURCES := $(wildcard $(SIMPLEPDF_VIEW_DIR)/libview/*.c)
@@ -1086,35 +1088,39 @@ $(SIMPLEPDF_VIEW_BUILD)/libview/ev-view-type-builtins.h: $(SIMPLEPDF_VIEW_DIR)/l
 $(SIMPLEPDF_VIEW_BUILD)/libview/ev-view-type-builtins.c: $(SIMPLEPDF_VIEW_DIR)/libview/ev-view-type-builtins.c.template $(SIMPLEPDF_VIEW_BUILD)/libview/ev-view-type-builtins.h
 	glib-mkenums --template $< $(addprefix $(SIMPLEPDF_VIEW_DIR)/libview/,$(SIMPLEPDF_VIEW_ENUM_HEADERS)) > $@
 $(SIMPLEPDF_VIEW_BUILD)/%.o: $(SIMPLEPDF_VIEW_DIR)/libview/%.c $(SIMPLEPDF_VIEW_HEADERS) $(SIMPLEPDF_VIEW_BUILD)/libview/ev-view-marshal.h $(SIMPLEPDF_VIEW_BUILD)/libview/ev-view-type-builtins.h
-	$(CC) $(CPPFLAGS) $(SIMPLEPDF_VIEW_CFLAGS) $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) -DEVINCE_COMPILATION -DHAVE_CONFIG_H -DEVINCEDATADIR='"/usr/share/evince"' -c $< -o $@
+	$(CC) $(CPPFLAGS) $(SIMPLEPDF_VIEW_CFLAGS) $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_AUDIT_PACKAGES) ) -DEVINCE_COMPILATION -DHAVE_CONFIG_H -DEVINCEDATADIR='"/usr/share/evince"' -c $< -o $@
 $(SIMPLEPDF_VIEW_BUILD)/%.o: $(SIMPLEPDF_VIEW_BUILD)/libview/%.c $(SIMPLEPDF_VIEW_HEADERS)
-	$(CC) $(CPPFLAGS) $(SIMPLEPDF_VIEW_CFLAGS) $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) -DEVINCE_COMPILATION -DHAVE_CONFIG_H -c $< -o $@
+	$(CC) $(CPPFLAGS) $(SIMPLEPDF_VIEW_CFLAGS) $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_AUDIT_PACKAGES) ) -DEVINCE_COMPILATION -DHAVE_CONFIG_H -c $< -o $@
 $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a: $(SIMPLEPDF_VIEW_OBJECTS)
 	$(AR) rcs $@ $^
-.PHONY: simplepdf test-simplepdf test-simplepdf-cache-precision test-simplepdf-damage
+.PHONY: simplepdf test-simplepdf test-simplepdf-evince test-simplepdf-cache-precision test-simplepdf-damage
 simplepdf: $(BUILD_DIR)/simplepdf
 $(BUILD_DIR)/simplepdf-resources.c: assets/simplepdf.gresource.xml assets/simplepdf.css assets/simplepdf-page-frame.png | $(BUILD_DIR)
 	"$(GLIB_COMPILE_RESOURCES)" --sourcedir=assets --generate-source --c-name=simplepdf --target="$@" $<
 
-$(BUILD_DIR)/simplepdf: simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a | $(BUILD_DIR)
+$(BUILD_DIR)/simplepdf: simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c | $(BUILD_DIR)
 	$(PKG_CONFIG) --exists 'gtk+-3.0 >= 3.24' 'glib-2.0 >= 2.66' evince-view-3.0 evince-document-3.0 || { printf '%s\n' 'Run ./install-simplepdf.sh to install the GTK/Evince dependencies.' >&2; exit 1; }
 	printf '  CC  simplepdf\n'
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) simplepdf.c simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_PACKAGES) ) -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) simplepdf.c simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_PACKAGES) ) -lm -o $@
 
-$(BUILD_DIR)/simplepdf-check: tests/simplepdf-check.c simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a | $(BUILD_DIR)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) tests/simplepdf-check.c simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_PACKAGES) ) -lm -o $@
-test-simplepdf: $(BUILD_DIR)/simplepdf-check
+$(BUILD_DIR)/simplepdf-check: tests/simplepdf-check.c simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) tests/simplepdf-check.c simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_PACKAGES) ) -lm -o $@
+test-simplepdf: $(BUILD_DIR)/simplepdf $(BUILD_DIR)/simplepdf-check
 	# Keep the complete GTK window on-screen at both 1x and 2x for pixel checks.
-	SIMPLEPDF_TEST_CACHE_PRECISION=1 xvfb-run -a -s '-screen 0 2560x1920x24' $(BUILD_DIR)/simplepdf-check
-	$(MAKE) --no-print-directory test-simplepdf-damage
-	$(PYTHON) tests/simplepdf-install-check.py
+	xvfb-run -a -s '-screen 0 2560x1920x24' $(BUILD_DIR)/simplepdf-check
+	SIMPLEPDF_BUILD_DIR="$(abspath $(BUILD_DIR))" $(PYTHON) tests/simplepdf-install-check.py
 
-# Rendering regressions also run as part of the normal reader checks.
-test-simplepdf-cache-precision: $(BUILD_DIR)/simplepdf-check
-	SIMPLEPDF_TEST_CACHE_PRECISION=1 xvfb-run -a -s '-screen 0 2560x1920x24' $(BUILD_DIR)/simplepdf-check
+test-simplepdf-evince: $(BUILD_DIR)/simplepdf
+	$(PYTHON) tests/simplepdf-evince-check.py "$(BUILD_DIR)/simplepdf"
+
+# Historical patched-view diagnostics, independent of the system viewer.
+$(BUILD_DIR)/simplepdf-patched-check: tests/simplepdf-check.c simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_AUDIT_PACKAGES) ) $< simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_AUDIT_PACKAGES) ) -lm -o $@
+test-simplepdf-cache-precision: $(BUILD_DIR)/simplepdf-patched-check
+	SIMPLEPDF_TEST_CACHE_PRECISION=1 xvfb-run -a -s '-screen 0 2560x1920x24' $(BUILD_DIR)/simplepdf-patched-check
 
 $(BUILD_DIR)/simplepdf-damage-check: tests/simplepdf-damage-check.c simplepdf.c simplepdf-state.c simplepdf-state.h $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a | $(BUILD_DIR)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_PACKAGES) ) $< simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_PACKAGES) ) -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra $(SIMPLEPDF_VIEW_INCLUDES) $$( $(PKG_CONFIG) --cflags $(SIMPLEPDF_AUDIT_PACKAGES) ) $< simplepdf-state.c $(BUILD_DIR)/simplepdf-resources.c $(SIMPLEPDF_VIEW_BUILD)/libsimplepdf-view.a $(LDFLAGS) $$( $(PKG_CONFIG) --libs $(SIMPLEPDF_AUDIT_PACKAGES) ) -lm -o $@
 test-simplepdf-damage: $(BUILD_DIR)/simplepdf-damage-check
 	xvfb-run -a -s '-screen 0 2560x1920x24' $(BUILD_DIR)/simplepdf-damage-check
 

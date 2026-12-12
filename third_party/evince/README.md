@@ -1,4 +1,4 @@
-# Evince view used by SimplePDF
+# Evince view used by the historical rendering tests
 
 Source: GNOME Evince 48.1, from Debian's `evince_48.1.orig.tar.xz`.
 Archive SHA256: `5755a5270c94d58bf300c2367c764b2789176e3c5a288c3d9154b76ebaf0d3ef`.
@@ -14,13 +14,7 @@ optimized builds warning-free; this change is preserved as
 `tests/evince-caret-anchor.patch`.
 Other view implementation code is unchanged from the audited Evince release.
 
-The view is linked into SimplePDF itself. Poppler, Cairo, FreeType, GTK and
-libevdocument remain system libraries. This ensures normal launches receive the
-cache precision/damage fixes without LD_PRELOAD, LD_LIBRARY_PATH, a wrapper,
-private state directories, or replacing the system Evince view library.
-
-Generators run at build time with the installed GLib tools. Multimedia and
-spellchecking are disabled, matching the audited build; SimplePDF exposes no
-media or annotation editor. Rebase these patches and rerun the native-pixel,
-damage and GTK integration tests when updating this source. Keep this fork
-updated alongside Evince; system libevview upgrades cannot update embedded code.
+The production SimplePDF executable links to the system libevview and
+libevdocument. This snapshot is built only for the historical
+`test-simplepdf-cache-precision` and `test-simplepdf-damage` targets.
+The Evince CSS and page-frame artwork used in SimplePDF retain their licenses.

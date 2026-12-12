@@ -6,7 +6,7 @@
 #include <math.h>
 #include "simplepdf-state.h"
 
-#define VERSION "1.0.0"
+#define VERSION "1.1.0"
 #define HISTORY_LIMIT 64
 
 typedef struct {
@@ -34,6 +34,48 @@ static double normal_scale(Reader *r)
     /* Match Evince's PDF zoom conversion. GdkScreen resolution is the UI
        font DPI (including text-only scaling), not Evince's monitor DPI. */
     return ev_document_misc_get_widget_dpi(r->window) / 72.0;
+}
+/* Evince stores manual zoom as a monitor-independent factor in GVfs
+   metadata. Without metadata support its shell uses the model scale directly. */
+static void set_initial_zoom(Reader *r)
+{
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
+    g_autoptr(GSettingsSchema) schema = source ?
+        g_settings_schema_source_lookup(source, "org.gnome.Evince.Default", TRUE) : NULL;
+    EvSizingMode sizing = EV_SIZING_FIT_WIDTH;
+    double zoom = 1.0;
+    if (schema) {
+        g_autoptr(GSettings) settings = g_settings_new_full(schema, NULL, NULL);
+        sizing = g_settings_get_enum(settings, "sizing-mode");
+        zoom = g_settings_get_double(settings, "zoom");
+    }
+
+    g_autoptr(GFileAttributeInfoList) namespaces =
+        g_file_query_writable_namespaces(r->file, NULL, NULL);
+    if (namespaces && g_file_attribute_info_list_lookup(namespaces, "metadata")) {
+        g_autoptr(GFileInfo) info = g_file_query_info(r->file,
+            "metadata::evince::sizing_mode,metadata::evince::zoom",
+            G_FILE_QUERY_INFO_NONE, NULL, NULL);
+        if (info) {
+            const char *mode = g_file_info_get_attribute_string(info, "metadata::evince::sizing_mode");
+            const char *value = g_file_info_get_attribute_string(info, "metadata::evince::zoom");
+            if (mode) {
+                GEnumClass *modes = g_type_class_ref(EV_TYPE_SIZING_MODE);
+                GEnumValue *item = g_enum_get_value_by_nick(modes, mode);
+                if (item) sizing = item->value;
+                g_type_class_unref(modes);
+            }
+            if (value) {
+                char *end;
+                double factor = g_ascii_strtod(value, &end);
+                if (*end == '\0' && isfinite(factor) && factor > 0) zoom = factor;
+            }
+        }
+        zoom *= normal_scale(r);
+    }
+    ev_document_model_set_sizing_mode(r->model, sizing);
+    if (sizing == EV_SIZING_FREE && isfinite(zoom) && zoom > 0)
+        ev_document_model_set_scale(r->model, zoom);
 }
 static void style_view(GtkWidget *view)
 {
@@ -243,7 +285,9 @@ static void previous_match(GtkWidget *widget, Reader *r)
 static void outline_ready(EvJob *job, Reader *r)
 {
     if (r->links != job || job->failed) return;
-    gtk_tree_view_set_model(GTK_TREE_VIEW(r->outline),ev_job_links_get_model(EV_JOB_LINKS(job)));
+    GtkTreeModel *model = ev_job_links_get_model(EV_JOB_LINKS(job));
+    gtk_tree_view_set_model(GTK_TREE_VIEW(r->outline), model);
+    if (!model) return;
     GtkTreePath *path=gtk_tree_path_new_first();
     gtk_tree_view_expand_to_path(GTK_TREE_VIEW(r->outline),path);gtk_tree_path_free(path);
 }
@@ -337,10 +381,10 @@ static void load_finished(EvJob *job, Reader *r)
     g_clear_object(&r->monitor); g_clear_object(&r->file);
     r->file=g_file_new_for_uri(r->pending_uri);
     ev_document_model_set_document(r->model,job->document);
-    ev_document_model_set_sizing_mode(r->model,EV_SIZING_FIT_WIDTH);
     if (!reload) { ev_document_model_set_rotation(r->model,0); r->n_back=r->n_forward=0; }
     gtk_tree_view_set_model(GTK_TREE_VIEW(r->outline),NULL);
-    if (EV_IS_DOCUMENT_LINKS(job->document)) {
+    if (EV_IS_DOCUMENT_LINKS(job->document) &&
+        ev_document_links_has_document_links(EV_DOCUMENT_LINKS(job->document))) {
         r->links=ev_job_links_new(job->document);
         g_signal_connect(r->links,"finished",G_CALLBACK(outline_ready),r);
         ev_job_scheduler_push_job(r->links,EV_JOB_PRIORITY_LOW);
@@ -356,7 +400,7 @@ static void load_finished(EvJob *job, Reader *r)
     if (reload) restore_position(r,old);
     else if (pdf_state_load(r->pending_uri,&p)) {
         gtk_window_resize(GTK_WINDOW(r->window),p.width,p.height); restore_position(r,p);
-    }
+    } else set_initial_zoom(r);
     cancel_job(&r->load,r); update_ui(r); gtk_widget_grab_focus(r->view);
 }
 static void open_uri(Reader *r, const char *uri, gboolean reload)
