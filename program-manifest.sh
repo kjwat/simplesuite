@@ -58,4 +58,7 @@ simplesuite_desktop_aliases() {
     case ${1:-$(uname -s)} in
         Linux|FreeBSD) printf '%s\n' 'play:simpleplay' 'pdf:simplepdf' ;;
     esac
+    case ${1:-$(uname -s)} in
+        Linux) printf '%s\n' 'translate:simpletranslate' ;;
+    esac
 }

@@ -31,6 +31,7 @@ database or desktop shell dependency.
 | `simplebrowse` | Text-mode HTTP/HTTPS web browser |
 | `simplebook` | Terminal PDF/EPUB/MOBI reader (`book` in Scriptorium) |
 | `simplepdf` | Native GTK PDF reader with pinch zoom (`pdf`; separate installer / full desktop build) |
+| `simpletranslate` | GTK4 literary reader with progressive English translation, contextual word analysis and OCR (Linux) |
 | `simplevis` | Audio visualizer |
 | `simplevol` | Linux audio mixer, routing, equalizer, compressor, loudness leveling, and limiter |
 | `simplestats` | System monitor |
@@ -39,6 +40,10 @@ database or desktop shell dependency.
 | `simplegame` | Small terminal arcade game |
 
 ## Installation
+
+For [SimpleTranslate](simpletranslate/README.md), run `./install-simpletranslate.sh`
+on Ubuntu 24.04. It is also included in the full Linux desktop build. API
+access is disabled until enabled in Settings.
 
 For the standalone document/ebook converter, see [SIMPLECHANGE.md](SIMPLECHANGE.md).
 Build it with `make build/simplechange`, or install it and its conversion engines

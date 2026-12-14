@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SimpleTranslate
+GenericName=Parallel Text Reader
+Comment=Read literary texts in translation and examine words in context
+Exec=simpletranslate %F
+TryExec=simpletranslate
+Icon=/usr/local/share/simplesuite/simpletranslate/simpletranslate.svg
+Terminal=false
+Categories=Education;Languages;Literature;
+MimeType=application/epub+zip;application/pdf;text/plain;text/html;image/png;image/jpeg;image/tiff;image/webp;
+Keywords=translation;language;literature;dictionary;OCR;book;
+StartupWMClass=org.simplesuite.Simpletranslate

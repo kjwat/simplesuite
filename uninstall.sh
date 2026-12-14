@@ -115,7 +115,7 @@ case "$host_os" in
     Darwin|FreeBSD|Linux) programs="$programs simpleserve simpleserved" ;;
 esac
 if [ "$host_os" = "Linux" ]; then
-    programs="$programs simpleblue simplebright simplevol"
+    programs="$programs simpleblue simplebright simplevol simpletranslate"
 fi
 if [ "$host_os" = "Darwin" ]; then
     programs="$programs simplefiles-macos-helper simplevis-macos-capture"
@@ -132,7 +132,8 @@ abbreviation_manifest=$installed_datadir/command-abbreviations
 fallback_abbreviations='blue:simpleblue bright:simplebright browse:simplebrowse burn:simpleburn cal:simplecal change:simplechange clock:simpleclock files:simplefiles flac:simpleflac game:simplegame mail:simplemail net:simplenet news:simplenews note:simplenote book:simplebook pdf:simplepdf pod:simplepod radio:simpleradio save:simplesave serve:simpleserve stats:simplestats suite-uninstall:simplesuite-uninstall ver:simplever vis:simplevis vol:simplevol words:simplewords'
 assets='simplepdf/simplepdf.svg simplepdf/SIMPLEPDF.md simplepdf/EVINCE-NOTICE.md simplepdf/EVINCE-COPYING simplepdf/EVINCE-COPYING.LGPL simplecal-alarm.mp3 simplewords-typewriter.wav simplewords-typewriter-alt.wav simplewords-typewriter-space.wav simplewords-typewriter-enter.wav simplewords-typewriter-delete.wav simplewords-typewriter-NOTICE.md SIMPLECHANGE.md install-source install-manifest command-abbreviations program-manifest.sh'
 if [ "$host_os" = "Linux" ]; then
-    assets="$assets simplevol-meter.so SIMPLEVOL.md SIMPLEBRIGHT.md wlr-gamma-control-NOTICE"
+    assets="$assets simpletranslate/simpletranslate.svg simpletranslate/README.md simpletranslate/ubuntu-packages.txt simplevol-meter.so SIMPLEVOL.md SIMPLEBRIGHT.md wlr-gamma-control-NOTICE"
+    fallback_abbreviations="$fallback_abbreviations translate:simpletranslate"
 fi
 
 removed=0
@@ -142,7 +143,7 @@ remove_path() {
     removal_path=$1
     removal_flags=$2
     case "$removal_path" in
-        "$installed_bindir"/*|"$installed_datadir"|"$installed_datadir"/*|"$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop")
+        "$installed_bindir"/*|"$installed_datadir"|"$installed_datadir"/*|"$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop"|"$destdir$datadir/applications/org.simplesuite.Simpletranslate.desktop")
             if [ -z "$destdir" ] &&
                [ ! -w "$(dirname -- "$removal_path")" ]; then
                 if command -v sudo >/dev/null 2>&1; then
@@ -800,6 +801,7 @@ fi
 remove_freebsd_unmount_helper
 remove_command_aliases
 remove_file "$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop"
+remove_file "$destdir$datadir/applications/org.simplesuite.Simpletranslate.desktop"
 
 for installed_name in $programs $helpers; do
     remove_file "$installed_bindir/$installed_name"

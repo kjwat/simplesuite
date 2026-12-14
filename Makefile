@@ -225,6 +225,17 @@ FULL_PROGRAMS := simpleterm simpleplay-core
 ifneq ($(UNAME_S),Darwin)
 FULL_PROGRAMS += simpleplay simplepdf
 endif
+ifeq ($(UNAME_S),Linux)
+FULL_PROGRAMS += simpletranslate
+.PHONY: simpletranslate test-simpletranslate
+simpletranslate: $(BUILD_DIR)/simpletranslate
+	"$(BUILD_DIR)/simpletranslate" --check
+$(BUILD_DIR)/simpletranslate: $(wildcard simpletranslate/*.py) | $(BUILD_DIR)
+	$(PYTHON) simpletranslate/package.py "$@"
+test-simpletranslate: simpletranslate
+	SIMPLETRANSLATE_BUILD_DIR="$(abspath $(BUILD_DIR))" $(PYTHON) -m unittest discover -s tests/simpletranslate -v
+test-full: test-simpletranslate
+endif
 .PHONY: full install-full test-full test-suite-full
 full: all $(filter-out simpleplay simpleplay-core,$(FULL_PROGRAMS))
 	SIMPLEPLAY_BUILD_DIR="$(abspath $(BUILD_DIR))" SIMPLEPLAY_HEADLESS_ONLY=$(if $(filter Darwin,$(UNAME_S)),1,0) sh ./install-simpleplay.sh --no-deps --build-only
@@ -236,6 +247,9 @@ install-full: full
 	DESTDIR="$(DESTDIR)" SIMPLEPLAY_BUILD_DIR="$(abspath $(BUILD_DIR))" SIMPLEPLAY_HEADLESS_ONLY=$(if $(filter Darwin,$(UNAME_S)),1,0) sh ./install-simpleplay.sh --copy-built
 ifneq ($(UNAME_S),Darwin)
 	DESTDIR="$(DESTDIR)" SIMPLEPDF_BUILD_DIR="$(abspath $(BUILD_DIR))" sh ./install-simplepdf.sh --copy-built
+endif
+ifeq ($(UNAME_S),Linux)
+	DESTDIR="$(DESTDIR)" SIMPLETRANSLATE_BUILD_DIR="$(abspath $(BUILD_DIR))" sh ./install-simpletranslate.sh --copy-built
 endif
 	{ cat "$(SIMPLESUITE_ABBREVIATIONS)"; sh -c '. ./program-manifest.sh; simplesuite_desktop_aliases "$$1"' sh '$(UNAME_S)' | tr ':' ' '; } > "$(BUILD_DIR)/command-abbreviations.full"
 	sh ./install-payload.sh "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(SIMPLESUITE_DATADIR)" \

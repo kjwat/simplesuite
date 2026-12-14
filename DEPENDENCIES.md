@@ -211,6 +211,16 @@ SimpleSuite program.
 See [MACOS.md](MACOS.md) for the complete macOS install and live-validation
 guide.
 
+## SimpleTranslate reader on Linux
+
+The full Linux build checks Python 3, GTK4 via PyGObject, PyMuPDF, EbookLib,
+lxml, Pillow and Tesseract. The desktop screenshot portal needs a backend
+for the session. Secret Service integration uses libsecret. See the
+[Ubuntu dependency list](simpletranslate/ubuntu-packages.txt) and
+[standalone setup](simpletranslate/README.md). Only the optional integration
+test uses a loopback HTTP fixture. Generated readings require a configured
+OpenAI-compatible Chat Completions service.
+
 ## SimplePlay player and shared audio engine
 
 `./install-simpleplay.sh` provisions the full GTK player and its headless
