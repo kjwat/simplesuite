@@ -198,6 +198,12 @@ def check():
     until(lambda s:s['guard'] and s['protect'])
     player=play('simplelevels.protected')
     until(lambda s:s['guard'] and abs(s['current']-65)<.15 and s['reduction']>3)
+    # Increase physical volume while limiting. The personal estimate stays
+    # pinned while the digital output compensates for the reported gain.
+    run('wpctl','set-volume',str(sinks()['bluez_output.test']),'1.1')
+    until(lambda s:s['guard'] and s['gain']>1.2 and abs(s['current']-65)<.15 and s['reduction']>5)
+    run('wpctl','set-volume',str(sinks()['bluez_output.test']),'1')
+    until(lambda s:s['guard'] and s['gain']==1 and abs(s['current']-65)<.15)
     status(2,60)
     until(lambda s:s['limit']==60 and abs(s['current']-60)<.15)
     status(2,65)

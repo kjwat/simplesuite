@@ -164,8 +164,19 @@ processes both channels with a shared gain. A two-block delay gives about
 20 ms lookahead. Each 10 ms block sets an upper gain from the louder
 channel and a 0.98 sample peak bound. Calibrated mode uses A-weighted
 energy and subtracts the margin. Personal mode uses flat energy without
-the acoustic margin. The gain ramps between block boundaries and recovers with
-about a 0.8 s time constant. It never intentionally boosts the signal.
+the acoustic margin. When a physical volume increase is reported,
+personal mode recalculates the digital cap immediately. A tighter cap
+also applies to the audio already waiting in the lookahead buffer.
+A change at the earbuds can precede or escape that notification.
+
+The limiter applies a smooth gain curve between blocks. It keeps up to
+1.2 seconds of recent gain reductions to distinguish recurring beats
+from isolated hits. After a brief hold, gain recovers slowly between
+beats and faster after an isolated peak or a sustained loud passage.
+Release is measured in dB per second so deeper attenuation does not
+cause faster swells. The ceiling remains in force during recovery.
+The limiter never raises quiet music above its input level. It cannot
+make every track sound equally loud.
 The physical sink monitor measures the resulting mix, including direct
 streams. The calibrated meter and limiter use a six-pole bilinear A-weighting
 approximation normalized at 1 kHz. High-frequency accuracy falls near

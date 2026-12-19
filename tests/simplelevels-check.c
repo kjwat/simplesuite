@@ -75,6 +75,68 @@ static void track_jump(unsigned rate)
         }
     }
 }
+/* A fixed backing under 120 BPM hits. Measure the actual output
+ * excluding the hits, their lookahead ramps and the initial lock-in. */
+static double beat(unsigned rate, double volume)
+{
+    Limiter l;
+    limiter_init(&l, rate);
+    l.flat = true;
+    unsigned block = rate / 100, count = 0;
+    double minimum = 1, maximum = 0, mean = 0;
+    for (int k = 0; k < 600; k++) {
+        double sum = 0;
+        for (unsigned i = 0; i < block; i++) {
+            float x = volume * (k % 50 < 3 ? .49 : .09) * sin(2 * M_PI * i * 1000 / rate);
+            float a, b;
+            reduce(&l, x, x, &a, &b, .01);
+            sum += a * a;
+        }
+        double rms2 = sum / block;
+        assert(rms2 <= .010001);
+        if (k >= 300 && k % 50 >= 5) {
+            minimum = fmin(minimum, rms2);
+            maximum = fmax(maximum, rms2);
+            mean += rms2;
+            count++;
+        }
+    }
+    assert(db(maximum) - db(minimum) < .6);
+    return db(mean / count);
+}
+
+static void controls(unsigned rate)
+{
+    Limiter l;
+    limiter_init(&l, rate);
+    l.flat = true;
+    unsigned block = rate / 100;
+    for (unsigned i = 0; i < rate * 3; i++) {
+        float a, b;
+        /* Change the ceiling halfway through a block while limiting.
+         * Both already queued blocks must obey the tighter ceiling. */
+        bool tight = i >= rate + block / 2;
+        float x = i < 2 * rate ? .5f : .01f;
+        reduce(&l, x, x, &a, &b, tight ? .0025 : .01);
+        if (i >= rate && i < 2 * rate)
+            near(a, tight ? .05 : .1, 1e-5);
+        if (i > 2.95 * rate)
+            near(a, .01, 1e-5);
+    }
+    float a, b;
+    reduce(&l, .9, .9, &a, &b, 0);
+    assert(a == 0 && b == 0);
+    for (unsigned i = 0; i < block * 3; i++) {
+        reduce(&l, 0, 0, &a, &b, .01);
+        assert(a == 0 && b == 0);
+    }
+    /* An isolated loud hit should release faster than repeated hits. */
+    for (unsigned i = 0; i < rate * 6 / 10; i++) {
+        float x = i < block ? .5f : .01f;
+        reduce(&l, x, x, &a, &b, .01);
+    }
+    near(a, .01, .0001);
+}
 int main(void)
 {
     unsigned rates[] = {44100, 48000, 96000, 192000};
@@ -85,10 +147,12 @@ int main(void)
         tone(rates[i], 4000, 1);
         attenuation(rates[i]);
         track_jump(rates[i]);
+        near(beat(rates[i], 1), beat(rates[i], 2), .05);
+        controls(rates[i]);
     }
     near(dose(144000, 80), 1, 1e-9);
     near(dose(14400, 90), 1, 1e-9);
     near(dose(72000, 80) + dose(72000, 90), 5.5, 1e-9);
     near(db((power(80) + power(90)) / 2), 87.4036, .001);
-    puts("OK A-weighting, stereo RMS, energy, dose, lookahead, stereo image, track jumps and clipping");
+    puts("OK A-weighting, stereo RMS, energy, dose, lookahead, stereo image, track jumps, adaptive release, gain changes and clipping");
 }

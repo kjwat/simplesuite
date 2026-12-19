@@ -62,15 +62,102 @@ void limiter_init(Limiter *l, unsigned rate)
     l->next = l->gain = l->end = 1;
 }
 
-/* With two blocks of lookahead both ends of the linear gain ramp are
- * bounded by the safe gain of the playing block. Release over ~0.8 s.
- * target is a power ratio at the physical sink input. */
+/* A transient needs a quick recovery. A recurring beat needs a nearly
+ * constant trim through the gaps. Find the two strongest reductions at
+ * least 80 ms apart, requiring one in the last 650 ms. The smaller is
+ * the recurring level. A single spike cannot set a long hold on its own. */
+static double recurring(const Limiter *l)
+{
+    unsigned peak = 0, n = sizeof l->demand / sizeof *l->demand;
+    double a = 0, b = 0;
+    unsigned sustained = 0;
+    for (unsigned i = 0; i < 65; i++) {
+        double x = l->demand[(l->cursor + n - 1 - i) % n];
+        if (x > a) {
+            peak = i;
+            a = x;
+        }
+    }
+    if (a == 0)
+        return 0;
+    for (unsigned i = 0; i < n; i++) {
+        double x = l->demand[(l->cursor + n - 1 - i) % n];
+        if (i >= peak && i < peak + 20 && x > 0 && x >= a - 3)
+            sustained++;
+        if (i + 8 <= peak || peak + 8 <= i)
+            b = fmax(b, x);
+    }
+    /* Recover sooner after a sustained passage than between beats. */
+    if (peak >= 15 && sustained >= 16)
+        return 0;
+    return fmin(a, b);
+}
+
+static double envelope(Limiter *l, double required, bool quiet)
+{
+    unsigned n = sizeof l->demand / sizeof *l->demand;
+    l->demand[l->cursor] = required;
+    l->cursor = (l->cursor + 1) % n;
+    l->quiet = quiet ? l->quiet + 1 : 0;
+    if (l->quiet == 15)
+        memset(l->demand, 0, sizeof l->demand);
+
+    /* Work in dB. A fixed linear gain increment would release much
+     * faster on loud tracks, causing audible breathing between beats. */
+    double r = l->reduction;
+    if (required >= r) {
+        l->hold = 4;
+        r = required;
+    } else if (l->hold) {
+        l->hold--;
+    } else {
+        double excess = r - fmax(required, recurring(l));
+        double step = excess > 0 ? fmin(.45, .05 + .08 * excess) : .012;
+        if (l->quiet >= 15)
+            step = 1;
+        r = fmax(required, r - step);
+    }
+    l->reduction = r;
+    return power(-.5 * r);
+}
+
+/* Apply a tighter target to both blocks already in flight, including
+ * partway through a block. Never raise gain on a relaxed target here. */
+static void retarget(Limiter *l, double target)
+{
+    if (target < l->target) {
+        double current = l->energy[(l->index + 1) % 3];
+        double next = l->energy[(l->index + 2) % 3];
+        if (current > target)
+            l->gain = fmin(l->gain, sqrt(target / current));
+        if (next > target)
+            l->next = fmin(l->next, sqrt(target / next));
+        l->end = fmin(l->end, fmin(l->gain, l->next));
+        l->reduction = fmax(l->reduction, -db(l->end * l->end));
+    }
+    l->target = target;
+}
+
 void reduce(Limiter *l, float left, float right, float *ol, float *oright, double target)
 {
+    if (!(target > 0)) {
+        /* Discard delayed audio when a route is invalidated or muted. */
+        if (l->target) {
+            bool flat = l->flat;
+            limiter_init(l, l->detector.rate);
+            l->flat = flat;
+        }
+        *ol = *oright = 0;
+        return;
+    }
+    if (target != l->target)
+        retarget(l, target);
     Meter *m = &l->detector;
     unsigned n = m->rate / 100, i = m->count;
     unsigned write = l->index, read = (write + 1) % 3;
-    double gain = l->gain + (l->end - l->gain) * (i + 1) / n;
+    /* Smoothstep has zero slope at both ends and cannot overshoot. */
+    double t = (double)(i + 1) / n;
+    double gain = l->gain + (l->end - l->gain) * (t * t * (3 - 2 * t));
     *ol = l->delay[read][0][i] * gain;
     *oright = l->delay[read][1][i] * gain;
     if (!isfinite(left) || !isfinite(right))
@@ -80,12 +167,15 @@ void reduce(Limiter *l, float left, float right, float *ol, float *oright, doubl
     sample(m, left, right);
     if (m->count == n) {
         Energy e = collect(m);
+        double energy = l->energy[write] = louder(l->flat ? e.flat : e.weighted);
         double bound = fmin(1, 0.98 / fmax(1e-12, e.peak));
-        bound = fmin(bound, sqrt(target / fmax(1e-24, louder(l->flat ? e.flat : e.weighted))));
+        bound = fmin(bound, sqrt(target / fmax(1e-24, energy)));
+        double trim = envelope(l, -db(bound * bound), louder(e.flat) < 1e-9);
+        /* Two blocks of lookahead keep both endpoints of each playing
+         * ramp below its hard bound, independently of the release law. */
         l->index = read;
         l->gain = l->end;
-        double release = l->gain + (1 - l->gain) * 0.01242;
-        l->end = fmin(release, fmin(bound, l->next));
+        l->end = fmin(trim, fmin(bound, l->next));
         l->next = bound;
     }
 }

@@ -24,7 +24,9 @@ typedef struct {
     float delay[3][2][MAX_RATE / 100];
     unsigned index;
     bool flat;
-    double gain, end, next;
+    double gain, end, next, target, energy[3];
+    double demand[120], reduction;
+    unsigned cursor, hold, quiet;
 } Limiter;
 
 static inline double db(double power) { return 10 * log10(fmax(power, 1e-16)); }

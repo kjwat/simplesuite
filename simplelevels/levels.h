@@ -84,6 +84,13 @@ static inline double offset(Profile p)
         return p.trim;
     return p.measured - p.ref + p.trim;
 }
+/* Keep the matched digital cap at lower earbud volumes. Compensate for
+ * increases using the larger reported gain ratio across both channels. */
+static inline double personal_target(Profile p, const double gain[2])
+{
+    double ratio = fmax(1, fmax(gain[0] / p.gain[0], gain[1] / p.gain[1]));
+    return power(p.limit - offset(p)) / (ratio * ratio);
+}
 static inline double leq(Day d)
 {
     return d.calibrated > 0 ? 80 + db(d.dose * 144000 / d.calibrated) : -160;

@@ -71,6 +71,7 @@ static Patch connections[6];
 static Filter monitor, limiter;
 static Meter meter;
 static Limiter dsp;
+static Profile active_match; /* GLib thread only */
 static atomic_int threshold, attenuation, broken, personal_limit;
 static atomic_uint head, tail;
 static Energy queue[QUEUE];
@@ -103,9 +104,9 @@ static void process(void *data, struct spa_io_position *pos)
             float l, r;
             reduce(&dsp, in[0] ? in[0][i] : 0, in[1] ? in[1][i] : 0, &l, &r, target);
             if (out[0])
-                out[0][i] = target ? l : 0;
+                out[0][i] = l;
             if (out[1])
-                out[1][i] = target ? r : 0;
+                out[1][i] = r;
         }
         atomic_store(&attenuation, (int)(10000 * dsp.gain));
     } else {
@@ -168,8 +169,13 @@ static bool pair(const struct spa_pod *p, double out[2])
     return isfinite(out[0]) && isfinite(out[1]) && out[0] >= 0 && out[1] >= 0;
 }
 
-/* Close the path immediately on a reported output boost. The control
- * loop will recompute the calibrated limit before releasing it. */
+static void set_target(double target)
+{
+    atomic_store(&threshold, target > 0 ? (int)floor(db(target) * 100) : -16000);
+}
+
+/* On a physical boost, recompute a personal cap immediately. An acoustic
+ * profile still has to be revalidated by the control loop before release. */
 static void node_param(void *data, int seq, uint32_t id, uint32_t idx, uint32_t next,
                        const struct spa_pod *pod)
 {
@@ -231,9 +237,11 @@ static void node_param(void *data, int seq, uint32_t id, uint32_t idx, uint32_t 
                 s->hardware = true;
             s->gain[i] *= master;
             s->soft[i] *= master;
-            if (physical == s->id && adapter && s->gain[i] > old[i] + 1e-6)
-                atomic_store(&threshold, -16000);
         }
+        if (physical == s->id && adapter &&
+            (!s->known || s->gain[0] > old[0] || s->gain[1] > old[1]))
+            set_target(s->known && active_match.method == PERSONAL
+                           ? personal_target(active_match, s->gain) : 0);
     }
 }
 static void card_param(void *data, int seq, uint32_t id, uint32_t idx, uint32_t next,
@@ -667,8 +675,9 @@ static bool patch(int index, unsigned src, unsigned dst)
 
 static bool protect(View *v, double target)
 {
+    active_match = v->personal ? v->profile : (Profile){0};
     atomic_store(&personal_limit, v->personal);
-    atomic_store(&threshold, target > 0 ? (int)floor(db(target) * 100) : -16000);
+    set_target(target);
     if (adapter && !virtual_id && g_get_monotonic_time() - created > 2000000)
         unguard();
     if (!adapter) {
@@ -698,7 +707,7 @@ static bool protect(View *v, double target)
         pw_metadata_set_property(metadata, 0, "default.audio.sink", "Spa:String:JSON",
                                  "{\"name\":\"" VIRTUAL "\"}");
     }
-    v->reduction = limiter.last ? -db(pow(atomic_load(&attenuation) / 10000., 2)) : 0;
+    v->reduction = limiter.last ? fmax(0, -db(pow(atomic_load(&attenuation) / 10000., 2))) : 0;
     bool playing = false;
     for (GList *it = links; it; it = it->next) {
         Link *l = it->data;

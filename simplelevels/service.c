@@ -371,9 +371,7 @@ static gboolean tick(gpointer data)
     v.calibrated = calibrated;
     double target = 0;
     if (personal) {
-        /* Never relax the digital cap when an uncertain Bluetooth gain
-         * falls below the matched volume. Track reported increases. */
-        target = power(p.limit) / fmax(power(offset(p)), louder(factor));
+        target = personal_target(p, v.gain);
     } else if (calibrated) {
         target = power(p.limit - p.margin) / fmax(1, louder(factor));
     }
