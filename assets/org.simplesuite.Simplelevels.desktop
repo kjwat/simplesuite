@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=SimpleLevels
+GenericName=Headphone Level Monitor
+Comment=Monitor listening levels, reduce loud sounds and track exposure
+Exec=simplelevels
+TryExec=simplelevels
+Icon=/usr/local/share/simplesuite/simplelevels/simplelevels.svg
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=headphones;monitor;decibels;PipeWire;hearing;
+StartupWMClass=Simplelevels

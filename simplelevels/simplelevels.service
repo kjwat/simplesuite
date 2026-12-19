@@ -1,0 +1,14 @@
+[Unit]
+Description=SimpleLevels headphone monitoring and loudness reduction
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+ExecStart=/usr/local/bin/simplelevelsd
+Restart=on-failure
+RestartSec=1
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

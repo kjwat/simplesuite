@@ -115,7 +115,7 @@ case "$host_os" in
     Darwin|FreeBSD|Linux) programs="$programs simpleserve simpleserved" ;;
 esac
 if [ "$host_os" = "Linux" ]; then
-    programs="$programs simpleblue simplebright simplevol simpletranslate"
+    programs="$programs simpleblue simplebright simplevol simpletranslate simplelevels simplelevelsd"
 fi
 if [ "$host_os" = "Darwin" ]; then
     programs="$programs simplefiles-macos-helper simplevis-macos-capture"
@@ -132,8 +132,8 @@ abbreviation_manifest=$installed_datadir/command-abbreviations
 fallback_abbreviations='blue:simpleblue bright:simplebright browse:simplebrowse burn:simpleburn cal:simplecal change:simplechange clock:simpleclock files:simplefiles flac:simpleflac game:simplegame mail:simplemail net:simplenet news:simplenews note:simplenote book:simplebook pdf:simplepdf pod:simplepod radio:simpleradio save:simplesave serve:simpleserve stats:simplestats suite-uninstall:simplesuite-uninstall ver:simplever vis:simplevis vol:simplevol words:simplewords'
 assets='simplepdf/simplepdf.svg simplepdf/SIMPLEPDF.md simplepdf/EVINCE-NOTICE.md simplepdf/EVINCE-COPYING simplepdf/EVINCE-COPYING.LGPL simplecal-alarm.mp3 simplewords-typewriter.wav simplewords-typewriter-alt.wav simplewords-typewriter-space.wav simplewords-typewriter-enter.wav simplewords-typewriter-delete.wav simplewords-typewriter-NOTICE.md SIMPLECHANGE.md install-source install-manifest command-abbreviations program-manifest.sh'
 if [ "$host_os" = "Linux" ]; then
-    assets="$assets simpletranslate/simpletranslate.svg simpletranslate/README.md simpletranslate/ubuntu-packages.txt simplevol-meter.so SIMPLEVOL.md SIMPLEBRIGHT.md wlr-gamma-control-NOTICE"
-    fallback_abbreviations="$fallback_abbreviations translate:simpletranslate"
+    assets="$assets simplelevels/simplelevels.svg simplelevels/README.md simpletranslate/simpletranslate.svg simpletranslate/README.md simpletranslate/ubuntu-packages.txt simplevol-meter.so SIMPLEVOL.md SIMPLEBRIGHT.md wlr-gamma-control-NOTICE"
+    fallback_abbreviations="$fallback_abbreviations translate:simpletranslate levels:simplelevels"
 fi
 
 removed=0
@@ -143,7 +143,7 @@ remove_path() {
     removal_path=$1
     removal_flags=$2
     case "$removal_path" in
-        "$installed_bindir"/*|"$installed_datadir"|"$installed_datadir"/*|"$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop"|"$destdir$datadir/applications/org.simplesuite.Simpletranslate.desktop")
+        "$installed_bindir"/*|"$installed_datadir"|"$installed_datadir"/*|"$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop"|"$destdir$datadir/applications/org.simplesuite.Simpletranslate.desktop"|"$destdir$datadir/applications/org.simplesuite.Simplelevels.desktop"|"$destdir$datadir/systemd/user/simplelevels.service")
             if [ -z "$destdir" ] &&
                [ ! -w "$(dirname -- "$removal_path")" ]; then
                 if command -v sudo >/dev/null 2>&1; then
@@ -670,7 +670,7 @@ purge_user_settings() {
     cache_home=${XDG_CACHE_HOME:-$default_cache}
     state_home=${XDG_STATE_HOME:-$default_state}
 
-    for purge_name in simplebrowse simplebright simplecal simplefiles simplemail simplenews simplepod simplevis simplevol simplewords; do
+    for purge_name in simplebrowse simplebright simplecal simplefiles simplemail simplenews simplepod simplevis simplevol simplelevels simplewords; do
         purge_app_tree "$default_config" "$purge_name"
         if [ "$config_home" != "$default_config" ]; then
             purge_app_tree "$config_home" "$purge_name"
@@ -684,7 +684,7 @@ purge_user_settings() {
         fi
     done
 
-    for purge_name in simplecal simpleclock simplefiles simplemail simplepdf simplepod simplever simplewords; do
+    for purge_name in simplecal simpleclock simplefiles simplemail simplepdf simplepod simplever simplelevels simplewords; do
         purge_app_tree "$default_state" "$purge_name"
         if [ "$state_home" != "$default_state" ]; then
             purge_app_tree "$state_home" "$purge_name"
@@ -802,6 +802,14 @@ remove_freebsd_unmount_helper
 remove_command_aliases
 remove_file "$destdir$datadir/applications/org.simplesuite.Simplepdf.desktop"
 remove_file "$destdir$datadir/applications/org.simplesuite.Simpletranslate.desktop"
+if [ "$host_os" = Linux ]; then
+    if [ -z "$destdir" ] && [ "$dry_run" -eq 0 ] &&
+       [ -f "$datadir/systemd/user/simplelevels.service" ] && command -v systemctl >/dev/null; then
+        systemctl --user disable --now simplelevels.service || echo "Check for a running SimpleLevels service." >&2
+    fi
+    remove_file "$destdir$datadir/applications/org.simplesuite.Simplelevels.desktop"
+    remove_file "$destdir$datadir/systemd/user/simplelevels.service"
+fi
 
 for installed_name in $programs $helpers; do
     remove_file "$installed_bindir/$installed_name"

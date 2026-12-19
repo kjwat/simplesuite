@@ -226,7 +226,27 @@ ifneq ($(UNAME_S),Darwin)
 FULL_PROGRAMS += simpleplay simplepdf
 endif
 ifeq ($(UNAME_S),Linux)
-FULL_PROGRAMS += simpletranslate
+FULL_PROGRAMS += simpletranslate simplelevels simplelevelsd
+.PHONY: simplelevels simplelevelsd test-simplelevels install-simplelevels
+simplelevels: $(BUILD_DIR)/simplelevels $(BUILD_DIR)/simplelevelsd
+simplelevelsd: $(BUILD_DIR)/simplelevelsd
+LEVELS_FLAGS = -std=gnu11 -D_GNU_SOURCE -Wall -Wextra
+LEVELS_HEADERS = simplelevels/levels.h simplelevels/dsp.h
+LEVELS_DAEMON = simplelevels/service.c simplelevels/audio.c simplelevels/dsp.c simplelevels/tray.c
+$(BUILD_DIR)/simplelevelsd: $(LEVELS_DAEMON) $(LEVELS_HEADERS) simplelevels/audio.h | $(BUILD_DIR)
+	$(PKG_CONFIG) --exists 'libpipewire-0.3 >= 0.3.65' 'gio-2.0 >= 2.74' || { echo 'SimpleLevels requires libpipewire-0.3-dev and libglib2.0-dev' >&2; exit 1; }
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LEVELS_FLAGS) $(LEVELS_DAEMON) $$( $(PKG_CONFIG) --cflags --libs libpipewire-0.3 gio-2.0 ) $(LDFLAGS) -lm -o "$@"
+$(BUILD_DIR)/simplelevels: simplelevels/gui.c $(LEVELS_HEADERS) | $(BUILD_DIR)
+	$(PKG_CONFIG) --exists 'gtk+-3.0 >= 3.24' || { echo 'SimpleLevels requires libgtk-3-dev' >&2; exit 1; }
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LEVELS_FLAGS) $< $$( $(PKG_CONFIG) --cflags --libs gtk+-3.0 ) $(LDFLAGS) -lm -o "$@"
+test-simplelevels: simplelevels
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LEVELS_FLAGS) tests/simplelevels-gui.c $$( $(PKG_CONFIG) --cflags --libs gtk+-3.0 ) -lm -o "$(BUILD_DIR)/simplelevels-gui"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LEVELS_FLAGS) tests/simplelevels-ipc.c $$( $(PKG_CONFIG) --cflags --libs glib-2.0 ) -o "$(BUILD_DIR)/simplelevels-ipc"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LEVELS_FLAGS) tests/simplelevels-check.c simplelevels/dsp.c -lm -o "$(BUILD_DIR)/simplelevels-check"
+	"$(BUILD_DIR)/simplelevels-check"
+	$(PYTHON) tests/simplelevels-graph.py "$(abspath $(BUILD_DIR))"
+install-simplelevels: simplelevels
+	DESTDIR="$(DESTDIR)" SIMPLELEVELS_BUILD_DIR="$(abspath $(BUILD_DIR))" sh ./install-simplelevels.sh --copy-built
 .PHONY: simpletranslate test-simpletranslate
 simpletranslate: $(BUILD_DIR)/simpletranslate
 	"$(BUILD_DIR)/simpletranslate" --check
@@ -234,7 +254,7 @@ $(BUILD_DIR)/simpletranslate: $(wildcard simpletranslate/*.py) | $(BUILD_DIR)
 	$(PYTHON) simpletranslate/package.py "$@"
 test-simpletranslate: simpletranslate
 	SIMPLETRANSLATE_BUILD_DIR="$(abspath $(BUILD_DIR))" $(PYTHON) -m unittest discover -s tests/simpletranslate -v
-test-full: test-simpletranslate
+test-full: test-simpletranslate test-simplelevels
 endif
 .PHONY: full install-full test-full test-suite-full
 full: all $(filter-out simpleplay simpleplay-core,$(FULL_PROGRAMS))
@@ -250,6 +270,7 @@ ifneq ($(UNAME_S),Darwin)
 endif
 ifeq ($(UNAME_S),Linux)
 	DESTDIR="$(DESTDIR)" SIMPLETRANSLATE_BUILD_DIR="$(abspath $(BUILD_DIR))" sh ./install-simpletranslate.sh --copy-built
+	+$(MAKE) --no-print-directory install-simplelevels
 endif
 	{ cat "$(SIMPLESUITE_ABBREVIATIONS)"; sh -c '. ./program-manifest.sh; simplesuite_desktop_aliases "$$1"' sh '$(UNAME_S)' | tr ':' ' '; } > "$(BUILD_DIR)/command-abbreviations.full"
 	sh ./install-payload.sh "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(SIMPLESUITE_DATADIR)" \

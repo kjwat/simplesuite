@@ -34,12 +34,15 @@ database or desktop shell dependency.
 | `simpletranslate` | GTK4 literary reader with progressive English translation, contextual word analysis and OCR (Linux) |
 | `simplevis` | Audio visualizer |
 | `simplevol` | Linux audio mixer, routing, equalizer, compressor, loudness leveling, and limiter |
+| `simplelevels` | [Linux headphone level monitor, calibrated reduction and exposure history](simplelevels/README.md) |
 | `simplestats` | System monitor |
 | `simplever` | Git frontend |
 | `simplesave` | Date-named ZIP backups of writing, scriptorium, simplesuite, and optional website/simplewm |
 | `simplegame` | Small terminal arcade game |
 
 ## Installation
+
+For [SimpleLevels](simplelevels/README.md), run `./install-simplelevels.sh` on Linux with the GTK3 and PipeWire development packages installed. It is also part of `make full`.
 
 For [SimpleTranslate](simpletranslate/README.md), run `./install-simpletranslate.sh`
 on Ubuntu 24.04. It is also included in the full Linux desktop build. API

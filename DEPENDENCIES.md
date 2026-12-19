@@ -252,3 +252,11 @@ package supplies the separate GTK 4 API.
 The runtime PDF backend is supplied by libevdocument. Full desktop builds and
 Simpleupdate install these dependencies before compiling. SimpleBook's existing
 Poppler command-line, unzip and bundled libmobi dependencies remain separate.
+
+### SimpleLevels (Linux desktop)
+
+The [SimpleLevels](simplelevels/README.md) GUI uses GTK 3.24, GLib 2.74+
+and the daemon uses GIO and native PipeWire 0.3.65+ with SPA headers.
+Ubuntu packages are `libgtk-3-dev libglib2.0-dev libpipewire-0.3-dev libspa-0.2-dev`.
+Runtime routing uses PipeWire and WirePlumber. The isolated graph tests require
+Python 3 with PyGObject, dbus-run-session, PipeWire tools and wpctl, with Xvfb for GTK coverage.

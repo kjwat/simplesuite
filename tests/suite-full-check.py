@@ -34,7 +34,11 @@ with tempfile.TemporaryDirectory(prefix='suite-full-check-') as temporary:
         assert subprocess.check_output([str(local / 'bin/simplemp3'), '--version'],
                                        env=env, text=True).startswith('simplemp3 ')
         if platform.system() == 'Linux':
-            programs.update(('simplebright', 'simpletranslate'))
+            programs.update(('simplebright', 'simpletranslate', 'simplelevels', 'simplelevelsd'))
+            for asset in ('applications/org.simplesuite.Simplelevels.desktop',
+                          'systemd/user/simplelevels.service', 'simplesuite/simplelevels/README.md',
+                          'simplesuite/simplelevels/simplelevels.svg'):
+                assert (local / 'share' / asset).is_file(), asset
             assert 'translate simpletranslate' in (local / 'share/simplesuite/command-abbreviations').read_text().splitlines()
             assert (local / 'share/applications/org.simplesuite.Simpletranslate.desktop').is_file()
             for asset in ('simpletranslate.svg', 'README.md', 'ubuntu-packages.txt'):
@@ -65,14 +69,15 @@ with tempfile.TemporaryDirectory(prefix='suite-full-check-') as temporary:
             shutil.copy2(local / 'bin' / name, backup / name)
         before = {name: hashlib.sha256((backup / name).read_bytes()).hexdigest() for name in owned}
         if 'simpletranslate' in owned:
-            (local / 'bin/simpletranslate').write_bytes(b'old version')
+            for name in ('simpletranslate', 'simplelevels', 'simplelevelsd'):
+                (local / 'bin' / name).write_bytes(b'old version')
         app.write_text('#!/bin/sh\nprintf "updated future application\\n"\n')
         future.unlink()  # Only the disposable fixture; force its replacement.
         subprocess.run(install, env=env, check=True, timeout=180)
         assert subprocess.check_output([str(local / 'bin/simpleupdate-fixture')], text=True).strip() == 'updated future application'
         if 'simpletranslate' in owned:
-            installed = local / 'bin/simpletranslate'
-            assert hashlib.sha256(installed.read_bytes()).hexdigest() == before['simpletranslate']
+            for name in ('simpletranslate', 'simplelevels', 'simplelevelsd'):
+                assert hashlib.sha256((local / 'bin' / name).read_bytes()).hexdigest() == before[name]
         for name in owned:
             shutil.copy2(backup / name, local / 'bin' / name)
         assert all(hashlib.sha256((local / 'bin' / name).read_bytes()).hexdigest() == before[name] for name in owned)

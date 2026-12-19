@@ -29,7 +29,7 @@ trap 'rm -f -- "$temporary"' EXIT HUP INT TERM
         $compiler --version 2>/dev/null | sed -n '1p'
     done
     for library in ncursesw gio-2.0 gdk-pixbuf-2.0 libcurl openssl libnm \
-        x11 xrandr wayland-client gtk+-3.0 vte-2.91 libpcre2-8 \
+        x11 xrandr wayland-client gtk+-3.0 libpipewire-0.3 vte-2.91 libpcre2-8 \
         evince-view-3.0 evince-document-3.0 glib-2.0 cairo libavcodec \
         libavformat libavutil libavfilter libswscale libswresample sdl2 \
         libass fluidsynth libsidplayfp json-glib-1.0 avahi-client; do
