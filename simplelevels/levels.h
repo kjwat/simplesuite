@@ -42,7 +42,7 @@ typedef struct {
     double gain[2], soft[2], current, mean, peak, reduction, raw, reference, trace[60];
     Day days[DAYS], week;
 } View;
-enum { SELECT = 1, SET_LIMIT, PROTECT, CALIBRATE, ALERTS, SLOT };
+enum { SELECT = 1, SET_LIMIT, PROTECT, CALIBRATE, ALERTS, SLOT, STOP_SERVICE };
 typedef struct {
     uint32_t version, action;
     char key[65];
@@ -50,6 +50,11 @@ typedef struct {
     Profile profile;
     double gain[2];
 } Command;
+
+static inline char *disabled_path(void)
+{
+    return g_build_filename(g_get_user_config_dir(), "simplelevels", "disabled", NULL);
+}
 
 static inline int endpoint(bool server)
 {

@@ -17,5 +17,7 @@ sh ./install-payload.sh "$dest/usr/local/bin" "$dest/usr/local/share/simplesuite
 if [ -z "$dest" ] && [ "$(id -u)" -ne 0 ] && command -v systemctl >/dev/null &&
     systemctl --user show-environment >/dev/null 2>&1; then
     systemctl --user daemon-reload
-    systemctl --user enable --now simplelevels.service
+    if [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/simplelevels/disabled" ]; then
+        systemctl --user enable --now simplelevels.service
+    fi
 fi

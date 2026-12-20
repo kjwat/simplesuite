@@ -9,6 +9,9 @@ static GtkWidget *window, *stack, *name, *status, *cal, *reading, *avg, *peak, *
     *reduce_switch, *limit, *duration, *allowance, *warning, *device, *slot, *method, *ref, *measured,
     *trim, *sensitivity, *volts, *margin, *apply, *gain, *live, *details, *alerts, *days, *weeks,
     *summary, *notice, *settings_button, *controls, *fields[8], *captured, *match_avg, *phone_db, *help;
+static GtkWidget *power_button;
+static char *disabled;
+static bool changing, start_failed;
 static View v = {.selected = -1};
 static bool syncing, online, editing;
 static gint64 pending;
@@ -308,6 +311,14 @@ static void stats(void)
 }
 static void refresh(View *next)
 {
+    if (!online) {
+        start_failed = false;
+        gtk_stack_set_visible_child_name(GTK_STACK(stack), "main");
+        gtk_button_set_label(GTK_BUTTON(power_button), "Disable");
+        gtk_widget_set_tooltip_text(power_button, "Stop monitoring and loudness reduction until enabled again");
+        gtk_widget_set_sensitive(power_button, !changing);
+        gtk_widget_set_sensitive(settings_button, TRUE);
+    }
     syncing = true;
     bool new_limits = !online || (v.profile.method == PERSONAL) != (next->profile.method == PERSONAL);
     bool list = !online || v.count != next->count ||
@@ -431,16 +442,27 @@ static void offline(void)
         close(fd);
         fd = -1;
     }
+    bool off = g_file_test(disabled, G_FILE_TEST_EXISTS);
+    gtk_button_set_label(GTK_BUTTON(power_button), "Enable");
+    gtk_widget_set_tooltip_text(power_button, "Start SimpleLevels with your saved settings");
+    gtk_widget_set_sensitive(power_button, !changing);
+    gtk_widget_set_sensitive(settings_button, FALSE);
+    gtk_stack_set_visible_child_name(GTK_STACK(stack), off ? "disabled" : "main");
+    gtk_button_set_label(GTK_BUTTON(settings_button), "Settings");
     label(name, "Service unavailable");
     label(status, "Monitoring and reduction unavailable");
     label(warning, "Start simplelevelsd or check the user service log.");
-    gtk_widget_show(warning);
+    gtk_widget_set_visible(warning, !off);
     label(duration, "—");
     label(allowance, "—");
     label(reading, "—");
     label(cal, "");
     label(avg, "60 s avg   —");
     label(peak, "Peak   —");
+    syncing = true;
+    gtk_switch_set_active(GTK_SWITCH(reduce_switch), FALSE);
+    choose(limit, -1);
+    syncing = false;
     label(notice, "Service unavailable");
     label(details, "");
     label(summary, "Service unavailable");
@@ -465,6 +487,75 @@ static gboolean receive(int sock, GIOCondition cond, gpointer data)
     offline();
     return G_SOURCE_REMOVE;
 }
+static void service_error(bool enable, const char *message)
+{
+    start_failed = enable;
+    if (!enable && online)
+        unlink(disabled);
+    if (!online)
+        offline();
+    changing = false;
+    gtk_widget_set_sensitive(power_button, TRUE);
+    GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(window), GTK_DIALOG_DESTROY_WITH_PARENT,
+        GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "Could not %s SimpleLevels", enable ? "enable" : "disable");
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s", message);
+    g_signal_connect_swapped(dialog, "response", G_CALLBACK(gtk_widget_destroy), dialog);
+    gtk_widget_show(dialog);
+}
+
+static void service_done(GObject *child, GAsyncResult *result, gpointer data)
+{
+    bool enable = GPOINTER_TO_INT(data);
+    g_autoptr(GError) error = NULL;
+    changing = false;
+    if (!g_subprocess_wait_check_finish(G_SUBPROCESS(child), result, &error)) {
+        service_error(enable, error->message);
+        return;
+    }
+    gtk_widget_set_sensitive(power_button, TRUE);
+}
+
+static void set_service(bool enable)
+{
+    g_autoptr(GError) error = NULL;
+    started = g_get_monotonic_time();
+    if (enable) {
+        start_failed = false;
+        if (unlink(disabled) && errno != ENOENT) {
+            service_error(enable, g_strerror(errno));
+            return;
+        }
+    } else if (!g_file_set_contents(disabled, "", 0, &error)) {
+        service_error(enable, error->message);
+        return;
+    }
+    g_autofree char *manager = g_build_filename(g_get_user_runtime_dir(), "systemd", "private", NULL);
+    if (!strcmp(dir, "/usr/local/bin") && g_file_test(manager, G_FILE_TEST_EXISTS)) {
+        g_autoptr(GSubprocess) child = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, &error,
+            "systemctl", "--user", enable ? "enable" : "disable", "--now", "simplelevels.service", NULL);
+        if (!child) {
+            service_error(enable, error->message);
+            return;
+        }
+        changing = true;
+        gtk_widget_set_sensitive(power_button, FALSE);
+        g_subprocess_wait_check_async(child, NULL, service_done, GINT_TO_POINTER(enable));
+    } else if (enable) {
+        g_autofree char *exe = g_build_filename(dir, "simplelevelsd", NULL);
+        if (!g_spawn_async(NULL, (char *[]){exe, NULL}, NULL, 0, NULL, NULL, NULL, &error))
+            service_error(enable, error->message);
+    } else {
+        submit(STOP_SERVICE, 0, v.profile);
+    }
+}
+
+static void toggle_service(GtkButton *button, gpointer data)
+{
+    (void)button;
+    (void)data;
+    set_service(!online);
+}
+
 static gboolean reconnect(gpointer data)
 {
     (void)data;
@@ -476,16 +567,9 @@ static gboolean reconnect(gpointer data)
         if (fd >= 0) {
             last = now;
             source = g_unix_fd_add(fd, G_IO_IN | G_IO_HUP | G_IO_ERR, receive, NULL);
-        } else if (now - started > 5000000) {
-            g_autofree char *manager =
-                g_build_filename(g_get_user_runtime_dir(), "systemd", "private", NULL);
-            if (!strcmp(dir, "/usr/local/bin") && g_file_test(manager, G_FILE_TEST_EXISTS)) {
-                g_spawn_command_line_async("systemctl --user enable --now simplelevels.service", NULL);
-            } else {
-                g_autofree char *exe = g_build_filename(dir, "simplelevelsd", NULL);
-                g_spawn_async(NULL, (char *[]){exe, NULL}, NULL, 0, NULL, NULL, NULL, NULL);
-            }
-            started = now;
+        } else if (!changing && !start_failed && now - started > 5000000 &&
+                   !g_file_test(disabled, G_FILE_TEST_EXISTS)) {
+            set_service(true);
         }
     }
     return G_SOURCE_CONTINUE;
@@ -633,7 +717,7 @@ static void activate(GtkApplication *app, gpointer data)
     }
     window = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(window), "SimpleLevels");
-    gtk_window_set_default_size(GTK_WINDOW(window), 410, 530);
+    gtk_window_set_default_size(GTK_WINDOW(window), 460, 530);
     g_autofree char *icon = g_build_filename(dir, "..", "assets", "simplelevels.svg", NULL);
     gtk_window_set_icon_from_file(GTK_WINDOW(window),
                                   g_file_test(icon, G_FILE_TEST_EXISTS) ? icon : ICON, NULL);
@@ -647,6 +731,9 @@ static void activate(GtkApplication *app, gpointer data)
     GtkWidget *header = gtk_header_bar_new();
     gtk_header_bar_set_title(GTK_HEADER_BAR(header), "SimpleLevels");
     gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header), TRUE);
+    power_button = gtk_button_new_with_label("Enable");
+    gtk_header_bar_pack_start(GTK_HEADER_BAR(header), power_button);
+    g_signal_connect(power_button, "clicked", G_CALLBACK(toggle_service), NULL);
     settings_button = gtk_button_new_with_label("Settings");
     gtk_header_bar_pack_end(GTK_HEADER_BAR(header), settings_button);
     g_signal_connect(settings_button, "clicked", G_CALLBACK(switch_page), NULL);
@@ -668,6 +755,19 @@ static void activate(GtkApplication *app, gpointer data)
                                      text(i == 1 ? "Device & calibration" : "Exposure"));
     }
     gtk_stack_add_named(GTK_STACK(stack), tabs, "settings");
+    GtkWidget *off = page(12);
+    gtk_widget_set_valign(off, GTK_ALIGN_CENTER);
+    gtk_widget_set_halign(off, GTK_ALIGN_CENTER);
+    pack(off, gtk_image_new_from_icon_name("system-shutdown-symbolic", GTK_ICON_SIZE_DIALOG));
+    GtkWidget *heading = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(heading), "<big><b>SimpleLevels is disabled</b></big>");
+    pack(off, heading);
+    GtkWidget *message = note("Monitoring and loudness reduction are off.\n"
+                              "Click Enable to resume with your saved settings.");
+    gtk_label_set_justify(GTK_LABEL(message), GTK_JUSTIFY_CENTER);
+    gtk_label_set_xalign(GTK_LABEL(message), .5);
+    pack(off, message);
+    gtk_stack_add_named(GTK_STACK(stack), off, "disabled");
     gtk_widget_show_all(window);
     offline();
     reconnect(NULL);
@@ -697,10 +797,12 @@ int main(int argc, char **argv)
     }
     g_autofree char *path = g_file_read_link("/proc/self/exe", NULL);
     dir = g_path_get_dirname(path ? path : argv[0]);
+    disabled = disabled_path();
     g_autoptr(GtkApplication) app =
         gtk_application_new("org.simplesuite.Simplelevels", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
     int result = g_application_run(G_APPLICATION(app), argc, argv);
+    g_free(disabled);
     g_free(dir);
     return result;
 }

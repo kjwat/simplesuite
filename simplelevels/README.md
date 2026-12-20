@@ -2,6 +2,13 @@
 
 SimpleLevels monitors one Linux output at a time. It runs locally as your user.
 Closing the GTK window leaves the monitor and any enabled reduction running.
+Use **Disable** at the top left of the window to stop monitoring, exposure
+tracking and loudness reduction. Pause playback first because audio can
+switch back to the physical output at full gain. Reopening the window or
+logging in again leaves SimpleLevels off. **Enable** resumes with your saved
+device settings and history. To keep monitoring while turning off just the
+limiter, use **Reduce Loud Sounds** instead.
+
 **Readings are estimates. SimpleLevels cannot guarantee hearing protection.**
 Only a properly fitted acoustic measurement system can establish sound pressure
 for a particular headphone and fit. The daemon cannot tell whether you are

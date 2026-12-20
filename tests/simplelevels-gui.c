@@ -11,6 +11,34 @@ static gboolean exercise(gpointer data)
     if (++attempts >= 70)
         g_error("GUI stalled at step %d, online %d, protect %d, guarded %d, %s",
                 step, online, v.profile.protect, v.guarded, v.warning);
+    const char *power_test = g_getenv("TEST_POWER");
+    if (power_test) {
+        bool resume = !strcmp(power_test, "resume");
+        if (!online) {
+            if (!g_file_test(disabled, G_FILE_TEST_EXISTS))
+                return G_SOURCE_CONTINUE;
+            g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(power_button)), ==, "Enable");
+            g_assert_false(gtk_widget_get_sensitive(reduce_switch));
+            g_assert_false(gtk_widget_get_visible(warning));
+            if (resume && !step) {
+                /* Cross the old automatic restart interval after reopening. */
+                if (attempts < 44)
+                    return G_SOURCE_CONTINUE;
+                gtk_button_clicked(GTK_BUTTON(power_button));
+                step++;
+            } else if (step == (resume ? 2 : 1)) {
+                gtk_window_close(GTK_WINDOW(window));
+                return G_SOURCE_REMOVE;
+            }
+        } else if (v.guarded && step == (resume ? 1 : 0)) {
+            g_assert_true(v.personal && v.profile.protect);
+            g_assert_cmpint(v.profile.limit, ==, 65);
+            g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(power_button)), ==, "Disable");
+            gtk_button_clicked(GTK_BUTTON(power_button));
+            step++;
+        }
+        return G_SOURCE_CONTINUE;
+    }
     if (!online)
         return G_SOURCE_CONTINUE;
     if (g_getenv("TEST_PERSONAL")) {

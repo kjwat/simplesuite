@@ -94,16 +94,19 @@ def play(target):
     assert not [o for o in graph() if o['type'].endswith(':Device')]
     return start('pw-play','--target',target,'tone.wav')
 
-def exercise_gui(personal=False):
+def exercise_gui(personal=False, power=None):
     xvfb=start('Xvfb','-displayfd','1','-screen','0','1024x800x24','-nolisten','tcp',stdout=sp.PIPE)
     display=':'+xvfb.stdout.readline().decode().strip()
     env=dict(os.environ,DISPLAY=display,DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent')
     if personal:
         env['TEST_PERSONAL']='1'
+    if power:
+        env['TEST_POWER']=power
     gui=start(build/'simplelevels-gui',env=env)
     assert gui.wait(timeout=12)==0
     stop(xvfb)
-    assert status()['guard']
+    if not power:
+        assert status()['guard']
 
 def usage(name):
     def sample():
@@ -193,6 +196,17 @@ def check():
     if shutil.which('Xvfb'):
         exercise_gui(personal=True)
         print('OK personal GTK switch on/off/on and window closure')
+        exercise_gui(power='disable')
+        assert daemon.wait(timeout=3)==0
+        daemon=None
+        wait(lambda:'simplelevels.protected' not in sinks())
+        assert 'simplelevels.watch' not in run('pw-link','-i')
+        assert sp.run([build/'simplelevelsd'],timeout=2).returncode==0
+        exercise_gui(power='resume')
+        wait(lambda:'simplelevels.protected' not in sinks())
+        (root/'simplelevels/disabled').unlink()
+        daemon=start(build/'simplelevelsd')
+        print('OK disable, reopen disabled, enable with saved profile and disable again')
     else:
         status(3,1)
     until(lambda s:s['guard'] and s['protect'])

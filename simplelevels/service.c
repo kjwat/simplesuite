@@ -172,6 +172,10 @@ static void command(Command c)
 {
     if (c.version != VERSION_LEVELS || c.key[64])
         return;
+    if (c.action == STOP_SERVICE) {
+        g_main_loop_quit(main_loop);
+        return;
+    }
     if (c.action == SELECT) {
         COPY(v.pinned, c.key);
         g_key_file_set_string(config, "main", "pinned", c.key);
@@ -454,6 +458,9 @@ void tray_start(GDBusConnection *connection, View *view);
 int main(void)
 {
     umask(0077);
+    g_autofree char *disabled = disabled_path();
+    if (g_file_test(disabled, G_FILE_TEST_EXISTS))
+        return 0;
     g_autofree char *lock = g_build_filename(g_get_user_runtime_dir(), "simplelevels.lock", NULL);
     int fd = open(lock, O_CREAT | O_CLOEXEC | O_RDWR | O_NOFOLLOW, 0600);
     if (fd < 0)
